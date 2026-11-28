@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Regex matching official VEX Tournament SKUs (supports RE- and VE- prefixes)
 final RegExp skuRegex = RegExp(
