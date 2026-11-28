@@ -15,6 +15,13 @@ class UrlUtils {
   static const String githubRepositoryUrl =
       'https://github.com/FrogletApps/RoboVolunteers';
 
+  /// Official RoboVolunteers GitHub issues page
+  static const String githubIssuesUrl =
+      'https://github.com/FrogletApps/RoboVolunteers/issues';
+
+  /// Official RoboVolunteers contact email address
+  static const String contactEmail = 'dev@robovolunteers.link';
+
   /// Launch an arbitrary external HTTPS URL in the user's browser
   static Future<bool> openExternalUrl(String urlString) async {
     final uri = Uri.parse(urlString);
@@ -80,13 +87,14 @@ class UrlUtils {
     String? subject,
     String? body,
   }) async {
+    final queryParameters = <String, String>{
+      if (subject != null && subject.isNotEmpty) 'subject': subject,
+      if (body != null && body.isNotEmpty) 'body': body,
+    };
     final uri = Uri(
       scheme: 'mailto',
       path: recipientEmail.trim(),
-      queryParameters: {
-        if (subject != null && subject.isNotEmpty) 'subject': subject,
-        if (body != null && body.isNotEmpty) 'body': body,
-      },
+      queryParameters: queryParameters.isEmpty ? null : queryParameters,
     );
     try {
       if (await canLaunchUrl(uri)) {
