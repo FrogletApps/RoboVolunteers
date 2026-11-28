@@ -185,19 +185,22 @@ void main() {
     await tester.tap(find.byKey(const Key('verify_otp_button')));
     await tester.pumpAndSettle();
 
-    // Verify user is inside EventsListScreen
+    // Verify user is inside EventsListScreen with bottom navigation and no top-right AppBar icons
     expect(
       find.widgetWithText(AppBar, 'RoboVolunteers'),
       findsOneWidget,
     );
+    expect(tester.widget<AppBar>(find.byType(AppBar)).actions, isNull);
+    expect(find.byKey(const Key('profile_button')), findsNothing);
+    expect(find.byKey(const Key('logout_button')), findsNothing);
 
-    final profileButton = find.byKey(const Key('profile_button'));
-    final logoutButton = find.byKey(const Key('logout_button'));
-    expect(profileButton, findsOneWidget);
-    expect(logoutButton, findsOneWidget);
+    final profileTab = find.byKey(const Key('nav_destination_profile'));
+    final settingsTab = find.byKey(const Key('nav_destination_settings'));
+    expect(profileTab, findsOneWidget);
+    expect(settingsTab, findsOneWidget);
 
-    // Open ProfileScreen and verify all 4 privacy/EP switches are off and disabled
-    await tester.tap(profileButton);
+    // Open Profile tab and verify all 4 privacy/EP switches are off and disabled
+    await tester.tap(profileTab);
     await tester.pumpAndSettle();
 
     expect(find.text('Volunteer Profile'), findsOneWidget);
@@ -212,10 +215,12 @@ void main() {
       expect(tile.onChanged, isNull);
     }
 
-    // Return and log out
-    await tester.pageBack();
+    // Open Settings tab and log out
+    await tester.tap(settingsTab);
     await tester.pumpAndSettle();
 
+    final logoutButton = find.byKey(const Key('logout_button'));
+    expect(logoutButton, findsOneWidget);
     await tester.tap(logoutButton);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Log Out'));

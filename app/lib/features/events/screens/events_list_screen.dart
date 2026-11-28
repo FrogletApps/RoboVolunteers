@@ -8,10 +8,14 @@ import '../../../core/utils/url_utils.dart';
 import '../models/event_model.dart';
 import '../state/events_provider.dart';
 import '../../volunteering/state/volunteering_provider.dart';
-import '../../auth_invites/state/auth_provider.dart';
 
 class EventsListScreen extends ConsumerStatefulWidget {
-  const EventsListScreen({super.key});
+  final bool showAppBar;
+
+  const EventsListScreen({
+    super.key,
+    this.showAppBar = true,
+  });
 
   /// Width threshold below which the three filter groups stack onto three separate lines
   static const double kCompactFilterBreakpoint = 780;
@@ -163,70 +167,17 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     final selectedProgram = ref.watch(selectedProgramFilterProvider);
     final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
     final searchQuery = ref.watch(eventSearchQueryProvider);
-    final isAdmin = ref.watch(isAdminProvider);
 
     final hasActiveFilters = selectedProgram != 'All' ||
         selectedSignupFilter != null ||
         searchQuery.trim().isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('RoboVolunteers'),
-        actions: [
-          if (isAdmin)
-            IconButton(
-              key: const Key('admin_portal_button'),
-              icon: const Icon(Icons.admin_panel_settings_outlined),
-              tooltip: 'Admin Portal',
-              onPressed: () {
-                AppRouter.push(context, AppRoutes.admin);
-              },
-            ),
-          IconButton(
-            key: const Key('profile_button'),
-            icon: const Icon(Icons.person_outline),
-            tooltip: 'My Volunteer Profile',
-            onPressed: () {
-              AppRouter.push(context, AppRoutes.profile);
-            },
-          ),
-          IconButton(
-            key: const Key('logout_button'),
-            icon: const Icon(Icons.logout),
-            tooltip: 'Log Out',
-            onPressed: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Log Out?'),
-                  content: const Text(
-                    'Are you sure you want to log out of RoboVolunteers?',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Log Out'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (confirm == true && mounted) {
-                clearAllEventFilters(ref);
-                await ref.read(authControllerProvider.notifier).logout();
-              }
-            },
-          ),
-        ],
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: const Text('RoboVolunteers'),
+            )
+          : null,
       body: Column(
         children: [
           // Search & Filters Header
@@ -481,8 +432,11 @@ class _EventCard extends ConsumerWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          AppRouter.pushEvent(context, event);
+        onTap: () async {
+          await AppRouter.pushEvent(context, event);
+          if (context.mounted) {
+            AppRouter.updateBrowserUrl(AppRoutes.home);
+          }
         },
         child: Padding(
           padding: const EdgeInsets.all(14),

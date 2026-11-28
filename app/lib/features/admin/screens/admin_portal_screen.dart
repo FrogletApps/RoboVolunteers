@@ -22,7 +22,14 @@ enum _InviteFilter {
 }
 
 class AdminPortalScreen extends ConsumerStatefulWidget {
-  const AdminPortalScreen({super.key});
+  final bool showAppBar;
+  final VoidCallback? onBackToEvents;
+
+  const AdminPortalScreen({
+    super.key,
+    this.showAppBar = true,
+    this.onBackToEvents,
+  });
 
   @override
   ConsumerState<AdminPortalScreen> createState() => _AdminPortalScreenState();
@@ -235,21 +242,27 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> {
     final isAdmin = ref.watch(isAdminProvider);
     if (!isAdmin) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Admin Portal')),
+        appBar: widget.showAppBar
+            ? AppBar(title: const Text('Admin Portal'))
+            : null,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: const Padding(
-              padding: EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
               child: Card(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock_outline, size: 48, color: Colors.orange),
-                      SizedBox(height: 16),
-                      Text(
+                      const Icon(
+                        Icons.lock_outline,
+                        size: 48,
+                        color: Colors.orange,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
                         'Administrator Access Required',
                         style: TextStyle(
                           fontSize: 18,
@@ -257,11 +270,18 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> {
                         ),
                         textAlign: TextAlign.center,
                       ),
-                      SizedBox(height: 8),
-                      Text(
+                      const SizedBox(height: 8),
+                      const Text(
                         'Only manually authorized administrators can generate or manage volunteer invitation codes.',
                         textAlign: TextAlign.center,
                       ),
+                      if (widget.onBackToEvents != null) ...[
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: widget.onBackToEvents,
+                          child: const Text('Back to Events'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -280,18 +300,11 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> {
         allInvites.where((i) => i.isRevoked || i.isExpired).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Portal'),
-        actions: [
-          IconButton(
-            key: const Key('admin_refresh_invites_button'),
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh Invites',
-            onPressed: () =>
-                ref.read(adminInvitesControllerProvider.notifier).refresh(),
-          ),
-        ],
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: const Text('Admin Portal'),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: () =>
             ref.read(adminInvitesControllerProvider.notifier).refresh(),
@@ -708,9 +721,25 @@ class _AdminPortalScreenState extends ConsumerState<AdminPortalScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Issued Invitations',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Issued Invitations',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('admin_refresh_invites_button'),
+              onPressed: () =>
+                  ref.read(adminInvitesControllerProvider.notifier).refresh(),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Refresh'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         TextField(

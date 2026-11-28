@@ -11,6 +11,23 @@ class UrlUtils {
   static const String certificationCourseUrl =
       'https://pd.vex.com/training/competition';
 
+  /// Official RoboVolunteers GitHub repository
+  static const String githubRepositoryUrl =
+      'https://github.com/FrogletApps/RoboVolunteers';
+
+  /// Launch an arbitrary external HTTPS URL in the user's browser
+  static Future<bool> openExternalUrl(String urlString) async {
+    final uri = Uri.parse(urlString);
+    try {
+      if (await canLaunchUrl(uri)) {
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      debugPrint('Error launching URL ($urlString): $e');
+    }
+    return false;
+  }
+
   /// Launch the Volunteer Roles guide page in the user's browser
   static Future<bool> openVolunteerRolesGuide() async {
     final uri = Uri.parse(volunteerRolesGuideUrl);

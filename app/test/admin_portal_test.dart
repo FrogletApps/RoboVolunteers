@@ -317,10 +317,21 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Non-admin sees Events, Profile, Settings bottom nav tabs (no Admin tab)
+        final navBar = tester.widget<NavigationBar>(
+          find.byKey(const Key('main_bottom_navigation_bar')),
+        );
+        expect(
+          navBar.destinations
+              .map((d) => (d as NavigationDestination).label)
+              .toList(),
+          equals(['Events', 'Profile', 'Settings']),
+        );
+        expect(find.byKey(const Key('nav_destination_admin')), findsNothing);
         expect(find.byKey(const Key('admin_portal_button')), findsNothing);
 
-        // Open Profile -> no Admin Portal tile
-        await tester.tap(find.byKey(const Key('profile_button')));
+        // Open Profile tab -> no Admin Portal tile
+        await tester.tap(find.byKey(const Key('nav_destination_profile')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('profile_admin_portal_tile')), findsNothing);
       },
@@ -461,11 +472,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Admin Portal icon is visible in EventsListScreen AppBar
-        final adminButton = find.byKey(const Key('admin_portal_button'));
-        expect(adminButton, findsOneWidget);
+        // Admin tab is visible in bottom NavigationBar
+        final adminTab = find.byKey(const Key('nav_destination_admin'));
+        expect(adminTab, findsOneWidget);
 
-        await tester.tap(adminButton);
+        await tester.tap(adminTab);
         await tester.pumpAndSettle();
 
         expect(find.byType(AdminPortalScreen), findsOneWidget);

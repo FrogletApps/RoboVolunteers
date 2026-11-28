@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:robovolunteers/core/routing/app_router.dart';
+import 'package:robovolunteers/core/theme/theme_controller.dart';
 import 'package:robovolunteers/features/admin/screens/admin_portal_screen.dart';
 import 'package:robovolunteers/features/admin/services/admin_invite_api_client.dart';
 import 'package:robovolunteers/features/admin/state/admin_invites_provider.dart';
@@ -16,13 +17,16 @@ import 'package:robovolunteers/features/auth_invites/state/auth_provider.dart';
 import 'package:robovolunteers/features/events/screens/events_list_screen.dart';
 import 'package:robovolunteers/features/events/services/vex_events_service.dart';
 import 'package:robovolunteers/features/events/state/events_provider.dart';
+import 'package:robovolunteers/features/navigation/screens/main_navigation_screen.dart';
 import 'package:robovolunteers/features/profile/models/volunteer_model.dart';
 import 'package:robovolunteers/features/profile/screens/profile_screen.dart';
+import 'package:robovolunteers/features/settings/screens/settings_screen.dart';
 import 'package:robovolunteers/features/volunteering/models/signup_model.dart';
 import 'package:robovolunteers/features/volunteering/screens/event_roster_screen.dart';
 import 'package:robovolunteers/features/volunteering/services/volunteer_repository.dart';
 import 'package:robovolunteers/features/volunteering/state/volunteering_provider.dart';
 import 'package:robovolunteers/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('AppRoutes & AppRouter.parseRoute', () {
@@ -39,6 +43,9 @@ void main() {
 
       expect(AppRouter.parseRoute('/admin').kind, AppRouteKind.admin);
       expect(AppRouter.parseRoute('/Admin/').canonicalPath, '/admin');
+
+      expect(AppRouter.parseRoute('/settings').kind, AppRouteKind.settings);
+      expect(AppRouter.parseRoute('/Settings/').canonicalPath, '/settings');
     });
 
     test('parses event roster routes with normalized SKU', () {
@@ -83,7 +90,7 @@ void main() {
     });
 
     test(
-        'onGenerateInitialRoutes returns single home route for / and stacked routes for deep paths',
+        'onGenerateInitialRoutes returns single root route for top-level tabs and stacked routes for event deep links',
         () {
       final rootRoutes = AppRouter.onGenerateInitialRoutes('/');
       expect(rootRoutes.length, 1);
@@ -101,14 +108,16 @@ void main() {
       expect(eventRoutes[1].settings.name, '/event/RE-V5RC-26-9102');
 
       final profileRoutes = AppRouter.onGenerateInitialRoutes('/profile');
-      expect(profileRoutes.length, 2);
-      expect(profileRoutes[0].settings.name, '/');
-      expect(profileRoutes[1].settings.name, '/profile');
+      expect(profileRoutes.length, 1);
+      expect(profileRoutes.first.settings.name, '/profile');
 
       final adminRoutes = AppRouter.onGenerateInitialRoutes('/admin');
-      expect(adminRoutes.length, 2);
-      expect(adminRoutes[0].settings.name, '/');
-      expect(adminRoutes[1].settings.name, '/admin');
+      expect(adminRoutes.length, 1);
+      expect(adminRoutes.first.settings.name, '/admin');
+
+      final settingsRoutes = AppRouter.onGenerateInitialRoutes('/settings');
+      expect(settingsRoutes.length, 1);
+      expect(settingsRoutes.first.settings.name, '/settings');
     });
   });
 
@@ -214,7 +223,7 @@ void main() {
     }
 
     testWidgets(
-        'Navigating to an event, profile, admin portal, and back updates browser URL',
+        'Bottom navigation displays Admin, Events, Profile, Settings without top-right AppBar icons and updates browser URL',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1100, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -246,6 +255,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Verify bottom NavigationBar order: Admin, Events, Profile, Settings (default: Events)
+      final navBar = tester.widget<NavigationBar>(
+        find.byKey(const Key('main_bottom_navigation_bar')),
+      );
+      expect(
+        navBar.destinations
+            .map((d) => (d as NavigationDestination).label)
+            .toList(),
+        equals(['Admin', 'Events', 'Profile', 'Settings']),
+      );
+      expect(navBar.selectedIndex, equals(1));
+
+      // Verify zero top-right AppBar action icons
+      final eventsAppBar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(eventsAppBar.actions, isNull);
+      expect(find.byKey(const Key('admin_portal_button')), findsNothing);
+      expect(find.byKey(const Key('profile_button')), findsNothing);
+      expect(find.byKey(const Key('logout_button')), findsNothing);
+
+      expect(find.byType(MainNavigationScreen), findsOneWidget);
       expect(find.byType(EventsListScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
 
@@ -263,27 +292,36 @@ void main() {
       expect(find.byType(EventsListScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
 
-      // Tap Profile -> updates URL to /profile
-      await tester.tap(find.byKey(const Key('profile_button')));
+      // Tap Profile tab -> updates URL to /profile with no top-right icons
+      await tester.tap(find.byKey(const Key('nav_destination_profile')));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/profile'));
+      expect(tester.widget<AppBar>(find.byType(AppBar)).actions, isNull);
 
-      // From Profile tap Admin Portal -> updates URL to /admin
-      await tester.tap(find.byKey(const Key('profile_admin_portal_tile')));
+      // Tap Admin tab -> updates URL to /admin with no top-right icons
+      await tester.tap(find.byKey(const Key('nav_destination_admin')));
       await tester.pumpAndSettle();
 
       expect(find.byType(AdminPortalScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/admin'));
+      expect(tester.widget<AppBar>(find.byType(AppBar)).actions, isNull);
 
-      // Back to Profile -> /profile, Back to Events -> /
-      await tester.pageBack();
+      // Tap Settings tab -> updates URL to /settings and displays Log Out
+      await tester.tap(find.byKey(const Key('nav_destination_settings')));
       await tester.pumpAndSettle();
-      expect(reportedUrls.last, equals('/profile'));
 
-      await tester.pageBack();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byKey(const Key('logout_button')), findsOneWidget);
+      expect(reportedUrls.last, equals('/settings'));
+      expect(tester.widget<AppBar>(find.byType(AppBar)).actions, isNull);
+
+      // Tap Events tab -> returns to /
+      await tester.tap(find.byKey(const Key('nav_destination_events')));
       await tester.pumpAndSettle();
+
+      expect(find.byType(EventsListScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
     });
 
@@ -528,7 +566,7 @@ void main() {
       );
     });
 
-    testWidgets('Deep linking directly to /profile works and returns to /',
+    testWidgets('Deep linking directly to /profile selects Profile tab and switches to Events',
         (WidgetTester tester) async {
       final reportedUrls = captureReportedBrowserLocations();
       final authBackend = InMemoryAuthBackend(
@@ -558,13 +596,13 @@ void main() {
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/profile'));
 
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('nav_destination_events')));
       await tester.pumpAndSettle();
       expect(find.byType(EventsListScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
     });
 
-    testWidgets('Deep linking directly to /admin works and returns to /',
+    testWidgets('Deep linking directly to /admin selects Admin tab and switches to Events',
         (WidgetTester tester) async {
       final reportedUrls = captureReportedBrowserLocations();
       final authBackend = InMemoryAuthBackend(
@@ -594,9 +632,127 @@ void main() {
       expect(find.byType(AdminPortalScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/admin'));
 
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('nav_destination_events')));
       await tester.pumpAndSettle();
       expect(find.byType(EventsListScreen), findsOneWidget);
+      expect(reportedUrls.last, equals('/'));
+    });
+
+    testWidgets(
+        'Deep linking directly to /settings displays Appearance theme toggle and persists theme mode',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final reportedUrls = captureReportedBrowserLocations();
+      final authBackend = InMemoryAuthBackend(
+        initialSession: adminSession,
+        initialProfile: adminProfile,
+      );
+      addTearDown(authBackend.dispose);
+
+      final mockClient = buildMockEventsClient();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            authBackendProvider.overrideWithValue(authBackend),
+            otpAuthApiClientProvider
+                .overrideWithValue(OtpAuthApiClient(httpClient: mockClient)),
+            adminInviteApiClientProvider.overrideWithValue(
+              AdminInviteApiClient(httpClient: mockClient),
+            ),
+            signupStoreProvider.overrideWithValue(InMemorySignupStore()),
+            vexEventsServiceProvider
+                .overrideWithValue(VexEventsService(client: mockClient)),
+          ],
+          child: const RoboVolunteersApp(initialRoute: '/settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(reportedUrls.last, equals('/settings'));
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        equals(ThemeMode.system),
+      );
+
+      // Switch theme to Dark
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        equals(ThemeMode.dark),
+      );
+      expect(prefs.getString(ThemeModeNotifier.storageKey), equals('dark'));
+    });
+
+    testWidgets(
+        'Non-admin deep linking to /admin sees access denied screen and can return to Events',
+        (WidgetTester tester) async {
+      const regularSession = AuthSession(
+        uid: 'vol-regular',
+        email: 'vol@example.co.uk',
+        inviteVerified: true,
+        isAdmin: false,
+      );
+      const regularProfile = VolunteerModel(
+        id: 'vol-regular',
+        name: 'Regular Volunteer',
+        email: 'vol@example.co.uk',
+        qualifications: ['ref'],
+        forwardingAddress: 'vol-regular0@volunteer.roboref.app',
+      );
+
+      final reportedUrls = captureReportedBrowserLocations();
+      final authBackend = InMemoryAuthBackend(
+        initialSession: regularSession,
+        initialProfile: regularProfile,
+      );
+      addTearDown(authBackend.dispose);
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/auth/me') {
+          return http.Response(
+            jsonEncode({
+              'ok': true,
+              'uid': 'vol-regular',
+              'email': 'vol@example.co.uk',
+              'inviteVerified': true,
+              'isAdmin': false,
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'data': const []}), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authBackendProvider.overrideWithValue(authBackend),
+            otpAuthApiClientProvider
+                .overrideWithValue(OtpAuthApiClient(httpClient: mockClient)),
+            signupStoreProvider.overrideWithValue(InMemorySignupStore()),
+            vexEventsServiceProvider
+                .overrideWithValue(VexEventsService(client: mockClient)),
+          ],
+          child: const RoboVolunteersApp(initialRoute: '/admin'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Administrator Access Required'), findsOneWidget);
+      expect(find.byKey(const Key('main_bottom_navigation_bar')), findsNothing);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Back to Events'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EventsListScreen), findsOneWidget);
+      expect(find.byKey(const Key('main_bottom_navigation_bar')), findsOneWidget);
+      expect(find.byKey(const Key('nav_destination_admin')), findsNothing);
       expect(reportedUrls.last, equals('/'));
     });
   });

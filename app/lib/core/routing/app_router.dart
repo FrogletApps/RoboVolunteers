@@ -1,15 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/admin/screens/admin_portal_screen.dart';
 import '../../features/auth_invites/screens/login_screen.dart';
 import '../../features/auth_invites/screens/signup_screen.dart';
 import '../../features/auth_invites/state/auth_provider.dart';
 import '../../features/events/models/event_model.dart';
-import '../../features/events/screens/events_list_screen.dart';
-import '../../features/profile/screens/profile_screen.dart';
+import '../../features/navigation/screens/main_navigation_screen.dart';
 import '../../features/volunteering/screens/event_roster_screen.dart';
 import '../utils/invite_link_utils.dart';
 
@@ -18,6 +15,7 @@ abstract final class AppRoutes {
   static const String home = '/';
   static const String profile = '/profile';
   static const String admin = '/admin';
+  static const String settings = '/settings';
   static const String eventPrefix = '/event';
 
   /// Builds a canonical path for an event volunteer roster, e.g.
@@ -35,6 +33,7 @@ enum AppRouteKind {
   eventRoster,
   profile,
   admin,
+  settings,
 }
 
 @immutable
@@ -97,6 +96,12 @@ abstract final class AppRouter {
           canonicalPath: AppRoutes.admin,
           inviteCode: inviteCode,
         );
+      case 'settings':
+        return ParsedAppRoute(
+          kind: AppRouteKind.settings,
+          canonicalPath: AppRoutes.settings,
+          inviteCode: inviteCode,
+        );
       case 'event':
       case 'events':
         if (segments.length >= 2) {
@@ -130,11 +135,13 @@ abstract final class AppRouter {
   }) {
     switch (parsed.kind) {
       case AppRouteKind.home:
-        return const EventsListScreen();
+        return const MainNavigationScreen(initialTab: AppNavTab.events);
       case AppRouteKind.profile:
-        return const ProfileScreen();
+        return const MainNavigationScreen(initialTab: AppNavTab.profile);
       case AppRouteKind.admin:
-        return const AdminPortalScreen();
+        return const MainNavigationScreen(initialTab: AppNavTab.admin);
+      case AppRouteKind.settings:
+        return const MainNavigationScreen(initialTab: AppNavTab.settings);
       case AppRouteKind.eventRoster:
         return EventRosterScreen(
           event: event,
@@ -191,14 +198,16 @@ abstract final class AppRouter {
   }
 
   /// Passed to [MaterialApp.onGenerateInitialRoutes].
-  /// Deep links (e.g. `/event/RE-V5RC-26-9102`, `/profile`, `/admin`) are stacked
-  /// on top of [AppRoutes.home] so the AppBar back button returns cleanly to Events.
+  /// Top-level bottom-navigation tabs (`/`, `/admin`, `/profile`, `/settings`)
+  /// open directly as the root shell route, while event roster deep links
+  /// (`/event/RE-V5RC-26-9102`) are stacked on top of [AppRoutes.home] so the
+  /// AppBar back button returns cleanly to Events.
   static List<Route<dynamic>> onGenerateInitialRoutes(
     String initialRouteName, {
     bool firebaseReady = true,
   }) {
     final parsed = parseRoute(initialRouteName);
-    if (parsed.kind == AppRouteKind.home) {
+    if (parsed.kind != AppRouteKind.eventRoster) {
       return [
         routeForPath(
           initialRouteName,
@@ -267,10 +276,9 @@ abstract final class AppRouter {
     );
   }
 
-  /// Replaces the current browser URL on Flutter Web without pushing an extra
-  /// browser history entry.
+  /// Replaces the current browser URL (e.g. when switching bottom navigation tabs)
+  /// without pushing an extra browser history entry.
   static void updateBrowserUrl(String path) {
-    if (!kIsWeb) return;
     final parsed = parseRoute(path);
     try {
       SystemNavigator.routeInformationUpdated(

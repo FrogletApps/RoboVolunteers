@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/roles.dart';
-import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth_invites/state/auth_provider.dart';
 import '../models/volunteer_model.dart';
 import '../widgets/role_preferences_selector.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
-  const ProfileScreen({super.key});
+  final bool showAppBar;
+
+  const ProfileScreen({
+    super.key,
+    this.showAppBar = true,
+  });
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -108,43 +112,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Volunteer Profile'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Log Out',
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Log Out?'),
-                  content: const Text('Are you sure you want to log out of RoboVolunteers?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                      child: const Text('Log Out'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (confirm == true) {
-                await ref.read(authControllerProvider.notifier).logout();
-                if (navigator.mounted) {
-                  navigator.popUntil((route) => route.isFirst);
-                }
-              }
-            },
-          ),
-        ],
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: const Text('Volunteer Profile'),
+            )
+          : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Center(
@@ -238,30 +210,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                if (isAdmin) ...[
-                  const SizedBox(height: 16),
-                  Card(
-                    child: ListTile(
-                      key: const Key('profile_admin_portal_tile'),
-                      leading: const Icon(
-                        Icons.admin_panel_settings_outlined,
-                        color: AppTheme.brandGreen,
-                      ),
-                      title: const Text(
-                        'Admin Portal',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: const Text(
-                        'Generate one-time volunteer invite codes & shareable links',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                      onTap: () {
-                        AppRouter.push(context, AppRoutes.admin);
-                      },
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 24),
 
                 // Personal Info Card

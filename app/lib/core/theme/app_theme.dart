@@ -68,6 +68,13 @@ class AppTheme {
       side: BorderSide.none,
       shape: StadiumBorder(),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
@@ -83,6 +90,14 @@ class AppTheme {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: brandGreen, width: 1.5),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      elevation: 2,
+      backgroundColor: Colors.white,
+      indicatorColor: brandGreen.withValues(alpha: 0.15),
+      labelTextStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
     ),
   );
@@ -129,6 +144,13 @@ class AppTheme {
       side: BorderSide.none,
       shape: StadiumBorder(),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xFF1E293B),
@@ -143,6 +165,14 @@ class AppTheme {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: brandGreenLight, width: 1.5),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      elevation: 2,
+      backgroundColor: const Color(0xFF1E293B),
+      indicatorColor: brandGreenLight.withValues(alpha: 0.2),
+      labelTextStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
     ),
   );
