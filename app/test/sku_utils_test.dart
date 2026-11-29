@@ -21,8 +21,18 @@ void main() {
     });
 
     test('UrlUtils formats official VEX Events URLs correctly', () {
-      final url = UrlUtils.getVexEventsUrl('RE-V5RC-26-9102');
-      expect(url, equals('https://events.vex.com/events/RE-V5RC-26-9102'));
+      expect(
+        UrlUtils.getVexEventsUrl('RE-V5RC-26-9102'),
+        equals('https://events.vex.com/RE-V5RC-26-9102.html'),
+      );
+      expect(
+        UrlUtils.getVexEventsUrl(' ve-v5-26-1001 '),
+        equals('https://events.vex.com/VE-V5-26-1001.html'),
+      );
+      expect(
+        UrlUtils.getVexEventsUrl('   '),
+        equals('https://events.vex.com'),
+      );
     });
   });
 }

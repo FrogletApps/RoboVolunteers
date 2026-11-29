@@ -64,7 +64,10 @@ class UrlUtils {
   /// Builds official VEX Events / RobotEvents web URL for an event SKU
   static String getVexEventsUrl(String sku) {
     final cleanSku = sku.trim().toUpperCase();
-    return 'https://events.vex.com/events/$cleanSku';
+    if (cleanSku.isEmpty) {
+      return 'https://events.vex.com';
+    }
+    return 'https://events.vex.com/$cleanSku.html';
   }
 
   /// Launch the official VEX Events page in the user's browser
@@ -72,9 +75,7 @@ class UrlUtils {
     final urlStr = getVexEventsUrl(sku);
     final uri = Uri.parse(urlStr);
     try {
-      if (await canLaunchUrl(uri)) {
-        return await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (e) {
       debugPrint('Error launching VEX Events URL: $e');
     }

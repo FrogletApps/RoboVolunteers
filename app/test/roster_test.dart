@@ -184,6 +184,15 @@ void main() {
       expect(find.text('Alex Turner'), findsOneWidget);
       expect(find.text('Sarah Jenkins'), findsOneWidget);
 
+      expect(find.text('VEX Events Page'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.open_in_new),
+        ),
+        findsNothing,
+      );
+
       expect(find.text('+44 7700 900111'), findsNothing);
       expect(find.text('sam@example.com'), findsNothing);
       expect(find.text('Email via Relay'), findsNothing);

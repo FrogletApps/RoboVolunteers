@@ -227,13 +227,6 @@ class _EventRosterScreenState extends ConsumerState<EventRosterScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Volunteer Roster'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.open_in_new),
-            tooltip: 'View on VEX Events (events.vex.com)',
-            onPressed: () => UrlUtils.openVexEventsPage(event.sku),
-          ),
-        ],
       ),
       body: signupsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
