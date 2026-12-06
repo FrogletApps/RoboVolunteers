@@ -30,6 +30,15 @@ class VexEventsService {
     return '${dayKey}T${endOfDay ? '23:59:59' : '00:00:00'}Z';
   }
 
+  /// Formats an inclusive start date for the VEX Events API `start` query parameter.
+  /// VEX Events evaluates `start` as a strict `>` boundary on event start dates, so
+  /// sending 23:59:59Z of the previous calendar day makes [date] inclusive.
+  static String formatApiStartTimestamp(DateTime date) {
+    final previousDay =
+        normalizeCalendarDate(date).subtract(const Duration(days: 1));
+    return formatApiTimestamp(previousDay, endOfDay: true);
+  }
+
   VexEventsService({http.Client? client}) : _client = client ?? http.Client();
 
   /// Map program names to VEX Events program IDs
@@ -250,7 +259,7 @@ class VexEventsService {
 
     if (queriesOutsideCurrentSeason) {
       if (normalizedStart != null) {
-        queryParams['start'] = [formatApiTimestamp(normalizedStart)];
+        queryParams['start'] = [formatApiStartTimestamp(normalizedStart)];
       }
       if (normalizedEnd != null) {
         queryParams['end'] = [formatApiTimestamp(normalizedEnd, endOfDay: true)];

@@ -849,8 +849,16 @@ void main() {
         isNull,
       );
       expect(
+        VexEventsService.formatApiStartTimestamp(DateTime.utc(2026, 12, 6)),
+        equals('2026-12-05T23:59:59Z'),
+      );
+      expect(
+        VexEventsService.formatApiStartTimestamp(DateTime.utc(2027, 1, 1)),
+        equals('2026-12-31T23:59:59Z'),
+      );
+      expect(
         requestedUris.last.queryParameters['start'],
-        equals('2025-11-01T00:00:00Z'),
+        equals('2025-10-31T23:59:59Z'),
       );
       expect(
         requestedUris.last.queryParameters['end'],
