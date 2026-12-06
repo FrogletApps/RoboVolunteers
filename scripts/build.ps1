@@ -65,6 +65,16 @@ function Build-Worker {
     } finally {
         Pop-Location
     }
+
+    Write-Host "`n>>> Testing Web Worker (/privacy)..." -ForegroundColor Cyan
+    Push-Location (Join-Path $PSScriptRoot "..")
+    try {
+        node --test workers/web/privacy.test.ts
+        if ($LASTEXITCODE -ne 0) { throw "Web worker unit tests failed" }
+        Write-Host ">>> Web Worker tests completed successfully." -ForegroundColor Green
+    } finally {
+        Pop-Location
+    }
 }
 
 function Build-Flutter([string]$flutterTarget) {
@@ -81,6 +91,19 @@ function Build-Flutter([string]$flutterTarget) {
         # For web, default to --wasm unless explicitly overridden with --wasm or --no-wasm
         if ($flutterTarget -eq "web" -and ($ExtraArgs -notcontains "--wasm") -and ($ExtraArgs -notcontains "--no-wasm")) {
             $buildArgs += "--wasm"
+        }
+
+        $hasAppEnvDefine = $false
+        if ($ExtraArgs) {
+            foreach ($arg in $ExtraArgs) {
+                if ($arg -like "*APP_ENV=*") {
+                    $hasAppEnvDefine = $true
+                    break
+                }
+            }
+        }
+        if (-not $hasAppEnvDefine) {
+            $buildArgs += "--dart-define=APP_ENV=$Env"
         }
 
         # Wire Firebase API key from local firebase.env.json or FIREBASE_API_KEY env var

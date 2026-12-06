@@ -62,6 +62,11 @@ build_worker() {
   echo "Running worker unit tests..."
   npm test
   echo ">>> Auth OTP Worker verification & tests completed successfully."
+
+  echo -e "\n>>> Testing Web Worker (/privacy)..."
+  cd "$SCRIPT_DIR/.."
+  node --test workers/web/privacy.test.ts
+  echo ">>> Web Worker tests completed successfully."
 }
 
 build_flutter() {
@@ -82,6 +87,19 @@ build_flutter() {
     if [ "$has_wasm" = false ]; then
       extra_flags+=("--wasm")
     fi
+  fi
+
+  local has_app_env=false
+  for arg in "$@"; do
+    case "$arg" in
+      *APP_ENV=*)
+        has_app_env=true
+        break
+        ;;
+    esac
+  done
+  if [ "$has_app_env" = false ]; then
+    extra_flags+=("--dart-define=APP_ENV=$ENV_NAME")
   fi
 
   local has_firebase_define=false

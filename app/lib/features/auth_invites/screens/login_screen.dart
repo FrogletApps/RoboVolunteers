@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/invite_link_utils.dart';
 import '../services/otp_auth_api_client.dart';
@@ -309,6 +310,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: _awaitingOtp
                           ? _buildOtpVerificationStep()
                           : _buildEmailAndModeStep(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('login_privacy_policy_button'),
+                      onPressed: () =>
+                          AppRouter.push(context, AppRoutes.privacy),
+                      icon: const Icon(Icons.shield_outlined, size: 16),
+                      label: const Text('Privacy Policy'),
                     ),
                   ),
                 ],

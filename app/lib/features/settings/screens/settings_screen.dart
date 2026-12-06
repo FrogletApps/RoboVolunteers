@@ -1,35 +1,83 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_controller.dart';
+import '../../../core/utils/app_environment.dart';
+import '../../../core/utils/debug_info_formatter.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../auth_invites/state/auth_provider.dart';
 import '../../events/state/events_provider.dart';
+import '../state/server_info_provider.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   final bool showAppBar;
   final Future<bool> Function(String url)? onOpenUrl;
   final Future<bool> Function(String email)? onOpenEmail;
+  final String? overrideVersion;
 
   const SettingsScreen({
     super.key,
     this.showAppBar = true,
     this.onOpenUrl,
     this.onOpenEmail,
+    this.overrideVersion,
   });
 
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  String _version = '1.0.0+1';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.overrideVersion != null) {
+      _version = widget.overrideVersion!;
+    } else {
+      _loadAppVersion();
+    }
+    Future.microtask(() {
+      if (!mounted) return;
+      final info = ref.read(serverInfoProvider);
+      if (info.status == ServerInfoStatus.checking &&
+          info.serverVersion == null) {
+        ref.read(serverInfoProvider.notifier).fetchServerInfo();
+      }
+    });
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() {
+        if (info.buildNumber.isNotEmpty) {
+          _version = '${info.version}+${info.buildNumber}';
+        } else if (info.version.isNotEmpty) {
+          _version = info.version;
+        }
+      });
+    } catch (_) {
+      // Fallback to default version if platform channel is unavailable (e.g. tests)
+    }
+  }
+
   Future<bool> _launchUrl(String url) {
-    if (onOpenUrl != null) {
-      return onOpenUrl!(url);
+    if (widget.onOpenUrl != null) {
+      return widget.onOpenUrl!(url);
     }
     return UrlUtils.openExternalUrl(url);
   }
 
   Future<bool> _launchEmail(String email) {
-    if (onOpenEmail != null) {
-      return onOpenEmail!(email);
+    if (widget.onOpenEmail != null) {
+      return widget.onOpenEmail!(email);
     }
     return UrlUtils.openEmail(recipientEmail: email);
   }
@@ -180,14 +228,18 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final user = ref.watch(currentVolunteerProvider);
     final isAdmin = ref.watch(isAdminProvider);
-    final colorScheme = Theme.of(context).colorScheme;
+    final serverInfo = ref.watch(serverInfoProvider);
+    final appEnv = ref.watch(appEnvironmentProvider) ?? getAppEnvironment();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: showAppBar
+      appBar: widget.showAppBar
           ? AppBar(
               title: const Text('Settings'),
             )
@@ -431,6 +483,13 @@ class SettingsScreen extends ConsumerWidget {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
+                _buildVersionCard(
+                  context,
+                  isDark,
+                  serverInfo,
+                  appEnv,
+                ),
+                const SizedBox(height: 10),
                 Card(
                   child: ListTile(
                     leading: Icon(
@@ -460,6 +519,28 @@ class SettingsScreen extends ConsumerWidget {
                 Card(
                   child: ListTile(
                     leading: Icon(
+                      Icons.shield_outlined,
+                      color: colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'Privacy Policy',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'How RoboVolunteers handles and protects your data',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => AppRouter.push(context, AppRoutes.privacy),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: ListTile(
+                    leading: Icon(
                       Icons.mail_outline_rounded,
                       color: colorScheme.primary,
                     ),
@@ -482,6 +563,368 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVersionText(String text, TextStyle style) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text,
+        style: style,
+      ),
+    );
+  }
+
+  Widget _buildCopyInfoButton(
+    BuildContext context, {
+    required ServerInfoState serverInfo,
+    required AppEnvironment appEnvironment,
+  }) {
+    return TextButton.icon(
+      key: const ValueKey('copy_debug_info_button'),
+      onPressed: () {
+        final debugInfo = buildDebugInfoText(
+          appVersion: _version,
+          appEnvironment: appEnvironment,
+          serverUrl: serverInfo.serverUrl,
+          serverStatus: serverInfo.status,
+          serverName: serverInfo.serverName,
+          serverVersion: serverInfo.serverVersion,
+          serverEnvironment: serverInfo.serverEnvironment,
+        );
+        Clipboard.setData(ClipboardData(text: debugInfo));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Debug info copied to clipboard'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      },
+      icon: const Icon(Icons.copy, size: 16),
+      label: const Text('Copy Info'),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+
+  Widget _buildVersionValueContainer(
+    BuildContext context, {
+    required bool isDark,
+    required Widget child,
+    double? width,
+  }) {
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Theme.of(context)
+              .colorScheme
+              .outlineVariant
+              .withValues(alpha: 0.4),
+        ),
+      ),
+      child: child,
+    );
+  }
+
+  double _measureTextWidth(
+    BuildContext context,
+    String text,
+    TextStyle? style,
+    TextScaler textScaler,
+  ) {
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: effectiveStyle),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    return painter.width.ceilToDouble() + 4.0;
+  }
+
+  Widget _buildVersionEntry(
+    BuildContext context, {
+    required bool isDark,
+    required double maxWidth,
+    required double labelWidth,
+    required double? alignedLabelWidth,
+    required double minBoxWidth,
+    required String label,
+    required TextStyle labelStyle,
+    required String displayValue,
+    required TextStyle valueStyle,
+  }) {
+    const labelFieldGap = 12.0;
+    final effectiveLabelWidth = alignedLabelWidth ?? labelWidth;
+    final canPlaceSideBySide =
+        effectiveLabelWidth + labelFieldGap + minBoxWidth <= maxWidth;
+
+    if (canPlaceSideBySide) {
+      final labelWidget = Text(
+        label,
+        style: labelStyle,
+        maxLines: 1,
+        softWrap: false,
+      );
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (alignedLabelWidth != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(minWidth: alignedLabelWidth),
+              child: labelWidget,
+            )
+          else
+            labelWidget,
+          const SizedBox(width: labelFieldGap),
+          Expanded(
+            child: _buildVersionValueContainer(
+              context,
+              isDark: isDark,
+              child: _buildVersionText(displayValue, valueStyle),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: labelStyle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 6),
+        _buildVersionValueContainer(
+          context,
+          isDark: isDark,
+          width: double.infinity,
+          child: _buildVersionText(displayValue, valueStyle),
+        ),
+      ],
+    );
+  }
+
+  /// Version Card with a single top-right Copy Info button and RoboVolunteers / Server version rows
+  Widget _buildVersionCard(
+    BuildContext context,
+    bool isDark,
+    ServerInfoState serverInfo,
+    AppEnvironment appEnvironment,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final labelStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: colorScheme.onSurfaceVariant,
+    );
+    const activeVersionStyle = TextStyle(
+      fontFamily: 'monospace',
+      fontWeight: FontWeight.bold,
+      fontSize: 15,
+    );
+    final placeholderVersionStyle = TextStyle(
+      fontSize: 14,
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    const appLabel = 'RoboVolunteers';
+    final cleanVersion = _version.trim();
+    final appDisplayValue =
+        cleanVersion.startsWith('v') ? cleanVersion : 'v$cleanVersion';
+
+    final serverLabel = serverInfo.serverName ?? 'RoboApps Server';
+    final serverVersion = serverInfo.serverVersion;
+    final serverDisplayValue = serverVersion ??
+        (serverInfo.status == ServerInfoStatus.checking
+            ? 'Checking...'
+            : 'Unavailable');
+    final serverValueStyle =
+        serverVersion != null ? activeVersionStyle : placeholderVersionStyle;
+
+    return Card(
+      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScaler = MediaQuery.textScalerOf(context);
+            final maxWidth = constraints.maxWidth;
+
+            const titleStyle = TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            );
+            const currentVersionTitle = 'Current Version';
+            const copyInfoLabel = 'Copy Info';
+            final titleWidth = _measureTextWidth(
+              context,
+              currentVersionTitle,
+              titleStyle,
+              textScaler,
+            );
+            final copyBtnWidth = (_measureTextWidth(
+                      context,
+                      copyInfoLabel,
+                      Theme.of(context).textTheme.labelLarge,
+                      textScaler,
+                    ) +
+                    52.0)
+                .clamp(84.0, double.infinity);
+
+            final headerFitsSingleLine =
+                (18.0 + 8.0 + titleWidth + 8.0 + copyBtnWidth) <= maxWidth;
+
+            final copyInfoButton = _buildCopyInfoButton(
+              context,
+              serverInfo: serverInfo,
+              appEnvironment: appEnvironment,
+            );
+
+            const boxChromeWidth = 26.0;
+            const labelFieldGap = 12.0;
+
+            final appLabelWidth = _measureTextWidth(
+              context,
+              appLabel,
+              labelStyle,
+              textScaler,
+            );
+            final appValueWidth = _measureTextWidth(
+              context,
+              appDisplayValue,
+              activeVersionStyle,
+              textScaler,
+            );
+            final appMinBoxWidth = boxChromeWidth + appValueWidth;
+
+            final serverLabelWidth = _measureTextWidth(
+              context,
+              serverLabel,
+              labelStyle,
+              textScaler,
+            );
+            final serverValueWidth = _measureTextWidth(
+              context,
+              serverDisplayValue,
+              serverValueStyle,
+              textScaler,
+            );
+            final serverMinBoxWidth = boxChromeWidth + serverValueWidth;
+
+            final candidateAlignedLabelWidth =
+                math.max(appLabelWidth, serverLabelWidth);
+            final bothAlignSideBySide =
+                candidateAlignedLabelWidth + labelFieldGap + appMinBoxWidth <=
+                    maxWidth &&
+                candidateAlignedLabelWidth +
+                        labelFieldGap +
+                        serverMinBoxWidth <=
+                    maxWidth;
+
+            final alignedWidth =
+                bothAlignSideBySide ? candidateAlignedLabelWidth : null;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (headerFitsSingleLine)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          currentVersionTitle,
+                          style: titleStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      copyInfoButton,
+                    ],
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          currentVersionTitle,
+                          style: titleStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  copyInfoButton,
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  'Use this to let a developer know what version you are using if you encounter an issue.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _buildVersionEntry(
+                  context,
+                  isDark: isDark,
+                  maxWidth: maxWidth,
+                  labelWidth: appLabelWidth,
+                  alignedLabelWidth: alignedWidth,
+                  minBoxWidth: appMinBoxWidth,
+                  label: appLabel,
+                  labelStyle: labelStyle,
+                  displayValue: appDisplayValue,
+                  valueStyle: activeVersionStyle,
+                ),
+                const SizedBox(height: 10),
+                _buildVersionEntry(
+                  context,
+                  isDark: isDark,
+                  maxWidth: maxWidth,
+                  labelWidth: serverLabelWidth,
+                  alignedLabelWidth: alignedWidth,
+                  minBoxWidth: serverMinBoxWidth,
+                  label: serverLabel,
+                  labelStyle: labelStyle,
+                  displayValue: serverDisplayValue,
+                  valueStyle: serverValueStyle,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

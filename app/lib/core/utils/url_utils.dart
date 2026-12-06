@@ -22,6 +22,9 @@ class UrlUtils {
   /// Official RoboVolunteers contact email address
   static const String contactEmail = 'dev@robovolunteers.link';
 
+  /// Official RoboVolunteers web Privacy Policy URL
+  static const String privacyPolicyUrl = 'https://robovolunteers.link/privacy';
+
   /// Launch an arbitrary external HTTPS URL in the user's browser
   static Future<bool> openExternalUrl(String urlString) async {
     final uri = Uri.parse(urlString);

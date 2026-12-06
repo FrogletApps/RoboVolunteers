@@ -25,6 +25,7 @@
     "deploy:firestore": "npx -y firebase-tools@latest deploy --only firestore --project default",
     "deploy:firestore:test": "npx -y firebase-tools@latest deploy --only firestore --project test",
     "test:worker": "npm --prefix workers/auth-otp test",
+    "test:web-worker": "node --test workers/web/privacy.test.ts",
     "typecheck:worker": "npm --prefix workers/auth-otp run typecheck",
     "typecheck": "npm --prefix workers/auth-otp run typecheck"
   },

@@ -21,6 +21,7 @@ import 'package:robovolunteers/features/navigation/screens/main_navigation_scree
 import 'package:robovolunteers/features/profile/models/volunteer_model.dart';
 import 'package:robovolunteers/features/profile/screens/profile_screen.dart';
 import 'package:robovolunteers/features/settings/screens/settings_screen.dart';
+import 'package:robovolunteers/features/settings/state/server_info_provider.dart';
 import 'package:robovolunteers/features/volunteering/models/signup_model.dart';
 import 'package:robovolunteers/features/volunteering/screens/event_roster_screen.dart';
 import 'package:robovolunteers/features/volunteering/services/volunteer_repository.dart';
@@ -49,6 +50,9 @@ void main() {
 
       expect(AppRouter.parseRoute('/settings').kind, AppRouteKind.settings);
       expect(AppRouter.parseRoute('/Settings/').canonicalPath, '/settings');
+
+      expect(AppRouter.parseRoute('/privacy').kind, AppRouteKind.privacy);
+      expect(AppRouter.parseRoute('/Privacy/').canonicalPath, '/privacy');
     });
 
     test('parses event roster routes with normalized SKU', () {
@@ -125,6 +129,11 @@ void main() {
       final settingsRoutes = AppRouter.onGenerateInitialRoutes('/settings');
       expect(settingsRoutes.length, 1);
       expect(settingsRoutes.first.settings.name, '/settings');
+
+      final privacyRoutes = AppRouter.onGenerateInitialRoutes('/privacy');
+      expect(privacyRoutes.length, 2);
+      expect(privacyRoutes[0].settings.name, '/');
+      expect(privacyRoutes[1].settings.name, '/privacy');
     });
   });
 
@@ -178,6 +187,15 @@ void main() {
       ];
 
       return MockClient((request) async {
+        if (request.url.path == '/api/version') {
+          return http.Response(
+            jsonEncode({
+              'server': 'RoboApps Server',
+              'version': 'v2026.12.3+1',
+            }),
+            200,
+          );
+        }
         if (request.url.path == '/api/auth/me') {
           return http.Response(
             jsonEncode({
@@ -256,6 +274,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(),
         ),
@@ -370,6 +389,7 @@ void main() {
             signupStoreProvider.overrideWithValue(seededStore),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(
             initialRoute: '/event/re-v5rc-26-9102',
@@ -413,6 +433,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(
             initialRoute: '/event/RE-V5RC-99-0000',
@@ -464,6 +485,15 @@ void main() {
             200,
           );
         }
+        if (request.url.path == '/api/version') {
+          return http.Response(
+            jsonEncode({
+              'server': 'RoboApps Server',
+              'version': 'v2026.12.3+1',
+            }),
+            200,
+          );
+        }
         if (request.url.path == '/api/auth/me') {
           return http.Response(
             jsonEncode({
@@ -509,6 +539,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(
             initialRoute: '/event/RE-V5RC-26-9102',
@@ -595,6 +626,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(initialRoute: '/profile'),
         ),
@@ -631,6 +663,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(initialRoute: '/admin'),
         ),
@@ -672,6 +705,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(initialRoute: '/settings'),
         ),
@@ -721,6 +755,15 @@ void main() {
       addTearDown(authBackend.dispose);
 
       final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/version') {
+          return http.Response(
+            jsonEncode({
+              'server': 'RoboApps Server',
+              'version': 'v2026.12.3+1',
+            }),
+            200,
+          );
+        }
         if (request.url.path == '/api/auth/me') {
           return http.Response(
             jsonEncode({
@@ -745,6 +788,7 @@ void main() {
             signupStoreProvider.overrideWithValue(InMemorySignupStore()),
             vexEventsServiceProvider
                 .overrideWithValue(VexEventsService(client: mockClient)),
+            serverInfoHttpClientProvider.overrideWithValue(mockClient),
           ],
           child: const RoboVolunteersApp(initialRoute: '/admin'),
         ),
