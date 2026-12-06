@@ -1,4 +1,4 @@
-import { renderPrivacyHtml } from "./privacy.ts";
+import { renderPrivacyHtml, resolveWebAppTitle } from "./privacy.ts";
 
 export interface Env {
   ENVIRONMENT?: string;
@@ -53,13 +53,18 @@ export function createWebWorker() {
           });
         }
 
-        return new Response(renderPrivacyHtml(markdown), {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=0, must-revalidate",
-          },
-        });
+        return new Response(
+          renderPrivacyHtml(markdown, {
+            appTitle: resolveWebAppTitle(url.hostname),
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=0, must-revalidate",
+            },
+          }
+        );
       }
 
       if (env?.ASSETS) {

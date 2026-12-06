@@ -1,7 +1,53 @@
+const PRIVATE_IP_PATTERN = /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/;
+
+/**
+ * Resolves the user-facing application title for a web hostname.
+ */
+export function resolveWebAppTitle(hostname: string): string {
+  const normalizedHost = hostname.trim().toLowerCase();
+  if (!normalizedHost) {
+    return "RoboVolunteers";
+  }
+
+  const isLocal =
+    normalizedHost === "localhost" ||
+    normalizedHost === "127.0.0.1" ||
+    normalizedHost === "0.0.0.0" ||
+    normalizedHost.endsWith(".local") ||
+    PRIVATE_IP_PATTERN.test(normalizedHost);
+
+  if (isLocal) {
+    return "RoboVolunteers Local";
+  }
+
+  const isProductionHost =
+    normalizedHost === "robovolunteers.link" ||
+    normalizedHost === "www.robovolunteers.link" ||
+    (normalizedHost.startsWith("roboref-volunteer-hub.") &&
+      normalizedHost.endsWith(".workers.dev"));
+
+  if (isProductionHost) {
+    return "RoboVolunteers";
+  }
+
+  const isTest =
+    normalizedHost.startsWith("test.") ||
+    normalizedHost.includes("-test.") ||
+    normalizedHost.includes(".test.") ||
+    normalizedHost.includes("test") ||
+    normalizedHost.endsWith(".workers.dev");
+
+  return isTest ? "RoboVolunteers Test" : "RoboVolunteers";
+}
+
 /**
  * Converts basic Markdown to sanitized, responsive HTML for the public /privacy endpoint.
  */
-export function renderPrivacyHtml(markdown: string): string {
+export function renderPrivacyHtml(
+  markdown: string,
+  options?: { appTitle?: string }
+): string {
+  const appTitle = options?.appTitle?.trim() || "RoboVolunteers";
   const lines = markdown.split(/\r?\n/);
   const htmlBlocks: string[] = [];
   let inList = false;
@@ -112,7 +158,7 @@ export function renderPrivacyHtml(markdown: string): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RoboVolunteers Privacy Policy</title>
+  <title>${escapeHtml(appTitle)} Privacy Policy</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta name="description" content="Privacy Policy for RoboVolunteers - VEX Robotics volunteer management and event coordination.">
   <style>

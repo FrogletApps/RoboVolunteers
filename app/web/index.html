@@ -24,6 +24,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="RoboVolunteers">
+  <meta name="application-name" content="RoboVolunteers">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
@@ -31,6 +32,54 @@
 
   <title>RoboVolunteers</title>
   <link rel="manifest" href="manifest.json">
+
+  <script>
+    (function() {
+      var hostname = (window.location.hostname || "").toLowerCase();
+      var title = "RoboVolunteers";
+      var manifestFile = "manifest.json";
+
+      var isLocal = hostname === "localhost" ||
+        hostname === "127.0.0.1" ||
+        hostname === "0.0.0.0" ||
+        hostname.endsWith(".local") ||
+        /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(hostname);
+
+      var isProductionHost = hostname === "robovolunteers.link" ||
+        hostname === "www.robovolunteers.link" ||
+        (hostname.startsWith("roboref-volunteer-hub.") &&
+          hostname.endsWith(".workers.dev"));
+
+      var isTest = !isLocal && !isProductionHost && (
+        hostname.startsWith("test.") ||
+        hostname.indexOf("-test.") !== -1 ||
+        hostname.indexOf(".test.") !== -1 ||
+        hostname.indexOf("test") !== -1 ||
+        hostname.endsWith(".workers.dev")
+      );
+
+      if (isLocal) {
+        title = "RoboVolunteers Local";
+        manifestFile = "manifest-local.json";
+      } else if (isTest) {
+        title = "RoboVolunteers Test";
+        manifestFile = "manifest-test.json";
+      }
+
+      document.title = title;
+
+      var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (appleTitle) appleTitle.setAttribute("content", title);
+
+      var appName = document.querySelector('meta[name="application-name"]');
+      if (appName) appName.setAttribute("content", title);
+
+      var manifestLink = document.querySelector('link[rel="manifest"]');
+      if (manifestLink) {
+        manifestLink.setAttribute("href", manifestFile);
+      }
+    })();
+  </script>
 </head>
 <body>
   <!--

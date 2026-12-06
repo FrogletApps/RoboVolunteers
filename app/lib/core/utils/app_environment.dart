@@ -45,16 +45,19 @@ AppEnvironment resolveAppEnvironment({
         _privateIpPattern.hasMatch(normalizedHost)) {
       return AppEnvironment.local;
     }
-    if (normalizedHost.startsWith('test.') ||
-        normalizedHost.contains('-test.') ||
-        normalizedHost.startsWith('robovolunteers-test.')) {
-      return AppEnvironment.test;
-    }
     if (normalizedHost == 'robovolunteers.link' ||
         normalizedHost == 'www.robovolunteers.link' ||
         (normalizedHost.startsWith('roboref-volunteer-hub.') &&
             normalizedHost.endsWith('.workers.dev'))) {
       return AppEnvironment.production;
+    }
+    if (normalizedHost.startsWith('test.') ||
+        normalizedHost.contains('-test.') ||
+        normalizedHost.contains('.test.') ||
+        normalizedHost.startsWith('robovolunteers-test.') ||
+        normalizedHost.contains('test') ||
+        normalizedHost.endsWith('.workers.dev')) {
+      return AppEnvironment.test;
     }
   }
 
@@ -69,13 +72,21 @@ AppEnvironment resolveAppEnvironment({
         _privateIpPattern.hasMatch(baseHost)) {
       return AppEnvironment.local;
     }
-    if (baseHost.startsWith('test.') || baseHost.contains('-test.')) {
+    if (baseHost.startsWith('test.') ||
+        baseHost.contains('-test.') ||
+        baseHost.contains('.test.') ||
+        baseHost.startsWith('robovolunteers-test.')) {
       return AppEnvironment.test;
     }
   }
 
-  if (!isWeb && (isDebug || isProfile)) {
-    return AppEnvironment.local;
+  if (!isWeb) {
+    if (isDebug) {
+      return AppEnvironment.local;
+    }
+    if (isProfile) {
+      return AppEnvironment.test;
+    }
   }
 
   return AppEnvironment.production;
@@ -101,4 +112,18 @@ AppEnvironment getAppEnvironment() {
     isDebug: kDebugMode,
     isProfile: kProfileMode,
   );
+}
+
+/// Returns the user-facing application/tab title for the active or given environment.
+/// Examples: 'RoboVolunteers Local', 'RoboVolunteers Test', 'RoboVolunteers'
+String getAppTitle([AppEnvironment? env]) {
+  final environment = env ?? getAppEnvironment();
+  switch (environment) {
+    case AppEnvironment.local:
+      return 'RoboVolunteers Local';
+    case AppEnvironment.test:
+      return 'RoboVolunteers Test';
+    case AppEnvironment.production:
+      return 'RoboVolunteers';
+  }
 }

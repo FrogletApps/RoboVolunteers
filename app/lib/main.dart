@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/utils/app_environment.dart';
+import 'features/settings/state/server_info_provider.dart' show appEnvironmentProvider;
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -58,9 +60,11 @@ class RoboVolunteersApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final appEnvironment =
+        ref.watch(appEnvironmentProvider) ?? getAppEnvironment();
 
     return MaterialApp(
-      title: 'RoboVolunteers',
+      title: getAppTitle(appEnvironment),
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

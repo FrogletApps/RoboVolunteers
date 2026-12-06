@@ -26,6 +26,12 @@
 /manifest.json
   Cache-Control: public, max-age=3600
 
+/manifest-test.json
+  Cache-Control: public, max-age=3600
+
+/manifest-local.json
+  Cache-Control: public, max-age=3600
+
 # Store compiled JS/WASM and CanvasKit/Skwasm bundles in browser cache, revalidating via Cloudflare ETag (304 Not Modified).
 /main.dart.js
   Cache-Control: public, max-age=0, must-revalidate

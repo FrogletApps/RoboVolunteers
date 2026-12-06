@@ -107,4 +107,42 @@ describe("RoboVolunteers Web Worker (/privacy & Static Assets)", () => {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(forwardedUrl, "https://robovolunteers.link/manifest.json");
   });
+
+  it("uses environment-aware tab titles for /privacy across live, test, and local hosts", async () => {
+    const mockMarkdown = "# RoboVolunteers Privacy Policy\n\nContent";
+    const envCases = [
+      {
+        url: "https://robovolunteers.link/privacy",
+        expectedTitle: "RoboVolunteers Privacy Policy",
+      },
+      {
+        url: "https://roboref-volunteer-hub.example.workers.dev/privacy",
+        expectedTitle: "RoboVolunteers Privacy Policy",
+      },
+      {
+        url: "https://test.robovolunteers.link/privacy",
+        expectedTitle: "RoboVolunteers Test Privacy Policy",
+      },
+      {
+        url: "https://robovolunteers-test.example.workers.dev/privacy",
+        expectedTitle: "RoboVolunteers Test Privacy Policy",
+      },
+      {
+        url: "http://localhost:8787/privacy",
+        expectedTitle: "RoboVolunteers Local Privacy Policy",
+      },
+    ];
+
+    for (const testCase of envCases) {
+      const worker = createWebWorker();
+      const res = await worker.fetch(new Request(testCase.url), {
+        ASSETS: {
+          fetch: async () => new Response(mockMarkdown, { status: 200 }),
+        },
+      });
+      assert.strictEqual(res.status, 200);
+      const html = await res.text();
+      assert.match(html, new RegExp(`<title>${testCase.expectedTitle}</title>`));
+    }
+  });
 });
