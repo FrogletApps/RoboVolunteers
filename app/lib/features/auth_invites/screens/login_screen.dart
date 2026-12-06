@@ -289,7 +289,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'VEX Robotics Competition Volunteer Management',
+                    'Unofficial VEX Robotics Competition Volunteer Management',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),

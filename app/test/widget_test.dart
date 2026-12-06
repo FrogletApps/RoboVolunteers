@@ -117,6 +117,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('RoboVolunteers'), findsOneWidget);
+    expect(
+      find.text('Unofficial VEX Robotics Competition Volunteer Management'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('auth_mode_selector')), findsOneWidget);
     expect(find.byKey(const Key('google_signin_button')), findsOneWidget);
     expect(find.byKey(const Key('login_email_input')), findsOneWidget);
