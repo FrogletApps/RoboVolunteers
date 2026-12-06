@@ -169,6 +169,8 @@ class SettingsScreen extends ConsumerWidget {
 
     if (confirm == true) {
       clearAllEventFilters(ref);
+      ref.read(eventsViewModeProvider.notifier).setMode(EventsViewMode.list);
+      ref.read(calendarSelectedDateProvider.notifier).selectDate(null);
       await ref.read(authControllerProvider.notifier).logout();
       AppRouter.updateBrowserUrl(AppRoutes.home);
       if (navigator.mounted) {

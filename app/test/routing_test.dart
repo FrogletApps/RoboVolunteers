@@ -38,6 +38,9 @@ void main() {
       expect(AppRouter.parseRoute('/events').kind, AppRouteKind.home);
       expect(AppRouter.parseRoute('/events/').canonicalPath, '/');
 
+      expect(AppRouter.parseRoute('/calendar').kind, AppRouteKind.calendar);
+      expect(AppRouter.parseRoute('/Calendar/').canonicalPath, '/calendar');
+
       expect(AppRouter.parseRoute('/profile').kind, AppRouteKind.profile);
       expect(AppRouter.parseRoute('/PROFILE/').canonicalPath, '/profile');
 
@@ -110,6 +113,10 @@ void main() {
       final profileRoutes = AppRouter.onGenerateInitialRoutes('/profile');
       expect(profileRoutes.length, 1);
       expect(profileRoutes.first.settings.name, '/profile');
+
+      final calendarRoutes = AppRouter.onGenerateInitialRoutes('/calendar');
+      expect(calendarRoutes.length, 1);
+      expect(calendarRoutes.first.settings.name, '/calendar');
 
       final adminRoutes = AppRouter.onGenerateInitialRoutes('/admin');
       expect(adminRoutes.length, 1);

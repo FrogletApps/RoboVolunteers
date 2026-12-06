@@ -6,6 +6,7 @@ import '../../features/auth_invites/screens/login_screen.dart';
 import '../../features/auth_invites/screens/signup_screen.dart';
 import '../../features/auth_invites/state/auth_provider.dart';
 import '../../features/events/models/event_model.dart';
+import '../../features/events/state/events_provider.dart';
 import '../../features/navigation/screens/main_navigation_screen.dart';
 import '../../features/volunteering/screens/event_roster_screen.dart';
 import '../utils/invite_link_utils.dart';
@@ -13,6 +14,7 @@ import '../utils/invite_link_utils.dart';
 /// Canonical web and in-app path routes for RoboVolunteers.
 abstract final class AppRoutes {
   static const String home = '/';
+  static const String calendar = '/calendar';
   static const String profile = '/profile';
   static const String admin = '/admin';
   static const String settings = '/settings';
@@ -30,6 +32,7 @@ abstract final class AppRoutes {
 
 enum AppRouteKind {
   home,
+  calendar,
   eventRoster,
   profile,
   admin,
@@ -84,6 +87,12 @@ abstract final class AppRouter {
 
     final first = segments.first.toLowerCase();
     switch (first) {
+      case 'calendar':
+        return ParsedAppRoute(
+          kind: AppRouteKind.calendar,
+          canonicalPath: AppRoutes.calendar,
+          inviteCode: inviteCode,
+        );
       case 'profile':
         return ParsedAppRoute(
           kind: AppRouteKind.profile,
@@ -136,6 +145,11 @@ abstract final class AppRouter {
     switch (parsed.kind) {
       case AppRouteKind.home:
         return const MainNavigationScreen(initialTab: AppNavTab.events);
+      case AppRouteKind.calendar:
+        return const MainNavigationScreen(
+          initialTab: AppNavTab.events,
+          initialEventsViewMode: EventsViewMode.calendar,
+        );
       case AppRouteKind.profile:
         return const MainNavigationScreen(initialTab: AppNavTab.profile);
       case AppRouteKind.admin:

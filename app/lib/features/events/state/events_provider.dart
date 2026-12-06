@@ -1,7 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/event_model.dart';
 import '../services/vex_events_service.dart';
+import '../utils/calendar_utils.dart';
 import '../../volunteering/state/volunteering_provider.dart';
+
+enum EventsViewMode {
+  list,
+  calendar,
+}
 
 const String kMyEventsFilter = 'My Events';
 const String kConfirmedFilter = 'Confirmed';
@@ -25,6 +31,62 @@ const List<String> kSignupStatusFilterOptions = [
 final vexEventsServiceProvider = Provider<VexEventsService>((ref) {
   return VexEventsService();
 });
+
+/// Injectable clock for deterministic calendar date calculations in tests.
+final calendarClockProvider = Provider<DateTime Function()>((ref) {
+  return DateTime.now;
+});
+
+class EventsViewModeNotifier extends Notifier<EventsViewMode> {
+  @override
+  EventsViewMode build() => EventsViewMode.list;
+
+  void setMode(EventsViewMode mode) => state = mode;
+}
+
+final eventsViewModeProvider =
+    NotifierProvider<EventsViewModeNotifier, EventsViewMode>(
+  EventsViewModeNotifier.new,
+);
+
+class CalendarVisibleMonthNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final now = ref.watch(calendarClockProvider)();
+    return normalizeCalendarMonth(now);
+  }
+
+  void setMonth(DateTime month) {
+    state = normalizeCalendarMonth(month);
+  }
+
+  void previousMonth() {
+    state = DateTime.utc(state.year, state.month - 1, 1);
+  }
+
+  void nextMonth() {
+    state = DateTime.utc(state.year, state.month + 1, 1);
+  }
+}
+
+final calendarVisibleMonthProvider =
+    NotifierProvider<CalendarVisibleMonthNotifier, DateTime>(
+  CalendarVisibleMonthNotifier.new,
+);
+
+class CalendarSelectedDateNotifier extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void selectDate(DateTime? date) {
+    state = date == null ? null : normalizeCalendarDate(date);
+  }
+}
+
+final calendarSelectedDateProvider =
+    NotifierProvider<CalendarSelectedDateNotifier, DateTime?>(
+  CalendarSelectedDateNotifier.new,
+);
 
 class SelectedProgramFilterNotifier extends Notifier<String> {
   @override

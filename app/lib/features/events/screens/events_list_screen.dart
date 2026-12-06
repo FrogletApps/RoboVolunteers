@@ -1,38 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/sku_utils.dart';
-import '../../../core/utils/url_utils.dart';
-import '../models/event_model.dart';
-import '../state/events_provider.dart';
 import '../../volunteering/state/volunteering_provider.dart';
+import '../state/events_provider.dart';
+import '../widgets/event_card.dart';
+import '../widgets/events_calendar_view.dart';
 
 class EventsListScreen extends ConsumerStatefulWidget {
   final bool showAppBar;
+  final EventsViewMode? initialViewMode;
 
   const EventsListScreen({
     super.key,
     this.showAppBar = true,
+    this.initialViewMode,
   });
 
   /// Width threshold below which the three filter groups stack onto three separate lines
   static const double kCompactFilterBreakpoint = 780;
 
-  static String formatDateRange(String start, String end) {
-    try {
-      final s = DateTime.parse(start);
-      final e = DateTime.parse(end);
-      final fmt = DateFormat('EEE, d MMM y');
-      if (s.year == e.year && s.month == e.month && s.day == e.day) {
-        return fmt.format(s);
-      }
-      return '${DateFormat('d MMM').format(s)} – ${fmt.format(e)}';
-    } catch (_) {
-      return start;
-    }
-  }
+  /// Width threshold below which the List / Calendar toggle stacks underneath Search
+  static const double kCompactSearchRowBreakpoint = 560;
+
+  static String formatDateRange(String start, String end) =>
+      formatEventDateRange(start, end);
 
   @override
   ConsumerState<EventsListScreen> createState() => _EventsListScreenState();
@@ -40,12 +32,26 @@ class EventsListScreen extends ConsumerStatefulWidget {
 
 class _EventsListScreenState extends ConsumerState<EventsListScreen> {
   late final TextEditingController _searchController;
+  bool _initialModeApplied = false;
 
   @override
   void initState() {
     super.initState();
     _searchController =
         TextEditingController(text: ref.read(eventSearchQueryProvider));
+    if (widget.initialViewMode != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(eventsViewModeProvider.notifier)
+            .setMode(widget.initialViewMode!);
+        setState(() {
+          _initialModeApplied = true;
+        });
+      });
+    } else {
+      _initialModeApplied = true;
+    }
   }
 
   @override
@@ -58,6 +64,65 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     if (option == kConfirmedFilter) return AppTheme.statusConfirmed;
     if (option == kAvailableFilter) return AppTheme.statusAvailable;
     return AppTheme.brandGreen;
+  }
+
+  Widget _buildSearchField(String searchQuery) {
+    return TextField(
+      controller: _searchController,
+      decoration: InputDecoration(
+        hintText: 'Search tournaments, cities, or SKUs...',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: searchQuery.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                onPressed: () =>
+                    ref.read(eventSearchQueryProvider.notifier).setQuery(''),
+              )
+            : null,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      onChanged: (val) {
+        ref.read(eventSearchQueryProvider.notifier).setQuery(val);
+      },
+    );
+  }
+
+  Widget _buildViewModeSelector(EventsViewMode activeViewMode) {
+    return SegmentedButton<EventsViewMode>(
+      key: const Key('events_view_mode_selector'),
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+      ),
+      segments: const [
+        ButtonSegment<EventsViewMode>(
+          value: EventsViewMode.list,
+          icon: Icon(Icons.view_list_rounded, size: 18),
+          label: Text('List'),
+        ),
+        ButtonSegment<EventsViewMode>(
+          value: EventsViewMode.calendar,
+          icon: Icon(Icons.calendar_month_rounded, size: 18),
+          label: Text('Calendar'),
+        ),
+      ],
+      selected: {activeViewMode},
+      onSelectionChanged: (selection) {
+        final nextMode = selection.first;
+        if (!_initialModeApplied) {
+          setState(() {
+            _initialModeApplied = true;
+          });
+        }
+        ref.read(eventsViewModeProvider.notifier).setMode(nextMode);
+        AppRouter.updateBrowserUrl(
+          nextMode == EventsViewMode.calendar
+              ? AppRoutes.calendar
+              : AppRoutes.home,
+        );
+      },
+    );
   }
 
   List<Widget> _buildEventTypeChips(String selectedProgram) {
@@ -155,6 +220,36 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     );
   }
 
+  ({String title, String subtitle}) _resolveEmptyStateCopy({
+    required String searchQuery,
+    required String selectedProgram,
+    required String? selectedSignupFilter,
+  }) {
+    final hasSearchQuery = searchQuery.trim().isNotEmpty;
+    final isAllPrograms = selectedProgram == 'All';
+    var emptyTitle = 'No events match your filters.';
+    var emptySubtitle =
+        'Tap Clear to reset filters or search with another keyword.';
+
+    if (!hasSearchQuery && isAllPrograms && selectedSignupFilter != null) {
+      if (selectedSignupFilter == kConfirmedFilter) {
+        emptyTitle = 'You have no confirmed events yet.';
+        emptySubtitle =
+            'Confirm your attendance on an event or tap Clear to view all events.';
+      } else if (selectedSignupFilter == kAvailableFilter) {
+        emptyTitle = 'You have no events marked as Available.';
+        emptySubtitle =
+            'Mark yourself as Available on an event or tap Clear to view all events.';
+      } else {
+        emptyTitle = 'You are not signed up for any events yet.';
+        emptySubtitle =
+            'Select an event to register as Available or Confirmed, or tap Clear to view all events.';
+      }
+    }
+
+    return (title: emptyTitle, subtitle: emptySubtitle);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<String>(eventSearchQueryProvider, (_, next) {
@@ -167,10 +262,22 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     final selectedProgram = ref.watch(selectedProgramFilterProvider);
     final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
     final searchQuery = ref.watch(eventSearchQueryProvider);
+    final providerViewMode = ref.watch(eventsViewModeProvider);
+
+    final activeViewMode =
+        (!_initialModeApplied && widget.initialViewMode != null)
+            ? widget.initialViewMode!
+            : providerViewMode;
 
     final hasActiveFilters = selectedProgram != 'All' ||
         selectedSignupFilter != null ||
         searchQuery.trim().isNotEmpty;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerBorderColor =
+        isDark ? const Color(0xFF334155) : Colors.grey.shade200;
+    final dividerColor =
+        isDark ? const Color(0xFF334155) : Colors.grey.shade300;
 
     return Scaffold(
       appBar: widget.showAppBar
@@ -180,33 +287,39 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
           : null,
       body: Column(
         children: [
-          // Search & Filters Header
+          // Search, View Mode Switcher & Filters Header
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+              border: Border(bottom: BorderSide(color: headerBorderColor)),
             ),
             child: Column(
               children: [
-                TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search tournaments, cities, or SKUs...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () => ref
-                                .read(eventSearchQueryProvider.notifier)
-                                .setQuery(''),
-                          )
-                        : null,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  onChanged: (val) {
-                    ref.read(eventSearchQueryProvider.notifier).setQuery(val);
+                LayoutBuilder(
+                  builder: (context, searchRowConstraints) {
+                    final searchField = _buildSearchField(searchQuery);
+                    final viewSelector = _buildViewModeSelector(activeViewMode);
+
+                    if (searchRowConstraints.maxWidth <
+                        EventsListScreen.kCompactSearchRowBreakpoint) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          searchField,
+                          const SizedBox(height: 10),
+                          viewSelector,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: searchField),
+                        const SizedBox(width: 12),
+                        viewSelector,
+                      ],
+                    );
                   },
                 ),
                 const SizedBox(height: 10),
@@ -240,7 +353,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                                 'event_filters_horizontal_divider_1'),
                             height: 16,
                             thickness: 1,
-                            color: Colors.grey.shade300,
+                            color: dividerColor,
                           ),
                           Center(
                             key: const Key('filter_group_signup_status'),
@@ -257,7 +370,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                                 'event_filters_horizontal_divider_2'),
                             height: 14,
                             thickness: 1,
-                            color: Colors.grey.shade300,
+                            color: dividerColor,
                           ),
                           Center(
                             key: const Key('filter_group_clear'),
@@ -287,7 +400,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                                   height: 24,
                                   margin: const EdgeInsets.symmetric(
                                       horizontal: 12),
-                                  color: Colors.grey.shade300,
+                                  color: dividerColor,
                                 ),
                                 Row(
                                   key: const Key('filter_group_signup_status'),
@@ -311,7 +424,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
             ),
           ),
 
-          // Events List
+          // Events List or Calendar View
           Expanded(
             child: eventsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -321,7 +434,8 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                      const Icon(Icons.error_outline,
+                          size: 48, color: Colors.red),
                       const SizedBox(height: 12),
                       Text(
                         'Error loading events: $err',
@@ -342,49 +456,49 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                 ),
               ),
               data: (events) {
-                if (events.isEmpty) {
-                  final hasSearchQuery = searchQuery.trim().isNotEmpty;
-                  final isAllPrograms = selectedProgram == 'All';
-                  String emptyTitle = 'No events match your filters.';
-                  String emptySubtitle =
-                      'Tap Clear to reset filters or search with another keyword.';
-
-                  if (!hasSearchQuery &&
-                      isAllPrograms &&
-                      selectedSignupFilter != null) {
-                    if (selectedSignupFilter == kConfirmedFilter) {
-                      emptyTitle = 'You have no confirmed events yet.';
-                      emptySubtitle =
-                          'Confirm your attendance on an event or tap Clear to view all events.';
-                    } else if (selectedSignupFilter == kAvailableFilter) {
-                      emptyTitle = 'You have no events marked as Available.';
-                      emptySubtitle =
-                          'Mark yourself as Available on an event or tap Clear to view all events.';
-                    } else {
-                      emptyTitle = 'You are not signed up for any events yet.';
-                      emptySubtitle =
-                          'Select an event to register as Available or Confirmed, or tap Clear to view all events.';
-                    }
+                Future<void> refreshEvents() {
+                  if (selectedSignupFilter != null) {
+                    ref.invalidate(myVolunteerSignupsProvider);
                   }
+                  return ref.refresh(ukEventsListProvider.future);
+                }
 
+                final emptyCopy = _resolveEmptyStateCopy(
+                  searchQuery: searchQuery,
+                  selectedProgram: selectedProgram,
+                  selectedSignupFilter: selectedSignupFilter,
+                );
+
+                if (activeViewMode == EventsViewMode.calendar) {
+                  return EventsCalendarView(
+                    events: events,
+                    emptyTitle: emptyCopy.title,
+                    emptySubtitle: emptyCopy.subtitle,
+                    onRefresh: refreshEvents,
+                  );
+                }
+
+                if (events.isEmpty) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.event_busy, size: 48, color: Colors.grey[400]),
+                          Icon(Icons.event_busy,
+                              size: 48, color: Colors.grey[400]),
                           const SizedBox(height: 12),
                           Text(
-                            emptyTitle,
+                            emptyCopy.title,
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.bold),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            emptySubtitle,
-                            style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                            emptyCopy.subtitle,
+                            style: TextStyle(
+                                fontSize: 13, color: Colors.grey[600]),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -394,19 +508,15 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    if (selectedSignupFilter != null) {
-                      ref.invalidate(myVolunteerSignupsProvider);
-                    }
-                    return ref.refresh(ukEventsListProvider.future);
-                  },
+                  onRefresh: refreshEvents,
                   child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     itemCount: events.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final event = events[index];
-                      return _EventCard(event: event);
+                      return EventCard(event: event);
                     },
                   ),
                 );
@@ -414,178 +524,6 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _EventCard extends ConsumerWidget {
-  final EventModel event;
-
-  const _EventCard({required this.event});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final signupsAsync = ref.watch(eventSignupsProvider(event.sku));
-    final progColor = getProgramColor(event.program);
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () async {
-          await AppRouter.pushEvent(context, event);
-          if (context.mounted) {
-            AppRouter.updateBrowserUrl(AppRoutes.home);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top row: Program chip, SKU, and VEX Events link
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: progColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      event.program,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: progColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    event.sku,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      color: Colors.grey[600],
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  // VEX Events External Link Button
-                  IconButton(
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    tooltip: 'View on VEX Events (events.vex.com)',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => UrlUtils.openVexEventsPage(event.sku),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Event Name
-              Text(
-                event.name,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-
-              // Date and Location
-              Row(
-                children: [
-                  Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey[600]),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      EventsListScreen.formatDateRange(event.startDate, event.endDate),
-                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(Icons.location_on_outlined, size: 14, color: Colors.grey[600]),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      [event.venue, event.city, event.region].whereType<String>().where((s) => s.isNotEmpty).join(', '),
-                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
-
-              // Signups summary & Roster CTA
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: signupsAsync.when(
-                      data: (signups) {
-                        final confirmedCount =
-                            signups.where((s) => s.isConfirmed).length;
-                        final availableCount =
-                            signups.where((s) => s.isAvailable).length;
-                        return Row(
-                          children: [
-                            Icon(Icons.people_outline,
-                                size: 16, color: Colors.grey[700]),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                '$confirmedCount Confirmed • $availableCount Available',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: confirmedCount > 0
-                                      ? AppTheme.statusConfirmed
-                                      : Colors.grey[700],
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                      loading: () => const Text(
-                        'Loading volunteers...',
-                        style: TextStyle(fontSize: 11),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      error: (_, __) => const SizedBox(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'View Roster',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.brandGreen,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_ios,
-                          size: 12, color: AppTheme.brandGreen),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

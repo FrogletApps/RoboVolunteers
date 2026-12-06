@@ -4,6 +4,7 @@ import '../../../core/routing/app_router.dart';
 import '../../admin/screens/admin_portal_screen.dart';
 import '../../auth_invites/state/auth_provider.dart';
 import '../../events/screens/events_list_screen.dart';
+import '../../events/state/events_provider.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 
@@ -99,10 +100,12 @@ extension AppNavTabMetadata on AppNavTab {
 /// bottom [NavigationBar] (Admin, Events, Profile, Settings).
 class MainNavigationScreen extends ConsumerStatefulWidget {
   final AppNavTab initialTab;
+  final EventsViewMode? initialEventsViewMode;
 
   const MainNavigationScreen({
     super.key,
     this.initialTab = AppNavTab.events,
+    this.initialEventsViewMode,
   });
 
   @override
@@ -127,7 +130,11 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       _selectedTab = tab;
       _visitedTabs.add(tab);
     });
-    AppRouter.updateBrowserUrl(tab.routePath);
+    final routePath = tab == AppNavTab.events &&
+            ref.read(eventsViewModeProvider) == EventsViewMode.calendar
+        ? AppRoutes.calendar
+        : tab.routePath;
+    AppRouter.updateBrowserUrl(routePath);
   }
 
   Widget _buildTabScreen(AppNavTab tab) {
@@ -135,7 +142,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       case AppNavTab.admin:
         return const AdminPortalScreen(showAppBar: false);
       case AppNavTab.events:
-        return const EventsListScreen(showAppBar: false);
+        return EventsListScreen(
+          showAppBar: false,
+          initialViewMode: widget.initialEventsViewMode,
+        );
       case AppNavTab.profile:
         return const ProfileScreen(showAppBar: false);
       case AppNavTab.settings:

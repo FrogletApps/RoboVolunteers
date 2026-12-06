@@ -26,7 +26,7 @@ It allows invited volunteers to authenticate via **Continue with Google** or pas
 - 📅 **Per-Event Availability & Confirmation Tracking**:
   - Volunteers can mark themselves as **Available** or **Confirmed**, pick qualified roles, or withdraw at any time with live updates.
 - 🌐 **UK VEX Events Integration**:
-  - Queries upcoming UK tournaments from the official **VEX Events API** (`events.vex.com/api/v2/events`) with search by name, venue, city, or SKU (`RE-V5RC-...`, `RE-VIQRC-...`).
+  - Queries upcoming UK tournaments from the official **VEX Events API** (`events.vex.com/api/v2/events`) with List and monthly Calendar views (`/calendar`), multi-day tournament spans, and search/filtering by name, venue, city, program, signup status, or SKU (`RE-V5RC-...`, `RE-VIQRC-...`).
 
 ---
 
@@ -151,7 +151,7 @@ RoboVolunteers/
 │   │   ├── features/
 │   │   │   ├── auth_invites/               # Passwordless 6-digit OTP login, onboarding & Firebase Auth state
 │   │   │   ├── profile/                    # Qualifications & PII-isolated profile model
-│   │   │   ├── events/                     # UK VEX Events search, filter, VEX Events API client
+│   │   │   ├── events/                     # UK VEX Events list & calendar views, filters, API client
 │   │   │   └── volunteering/               # Firestore event signups & roster screen
 │   │   └── main.dart                       # Persistent session initialization & reactive auth router
 │   ├── web/
