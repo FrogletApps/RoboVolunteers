@@ -141,11 +141,20 @@ Make sure to authorize your Cloudflare domain(s) (e.g. `robovolunteers.link`, `t
 
 ---
 
+## 📅 Versioning & Changelog
+
+- **CalVer Scheme**: Releases follow `YYYY.M.D+<commit_count>` (e.g. `2026.12.6+60`).
+- **In-App Changelog**: RoboVolunteers dynamically renders release notes directly from [app/assets/changeLog.md](app/assets/changeLog.md) inside Settings and at `/changelog`.
+- **Changelog Requirement**: Any user-facing change (UI adjustments, features, bug fixes) should be documented in [app/assets/changeLog.md](app/assets/changeLog.md) under the current release/date.
+
+---
+
 ## 📂 Project Structure
 
 ```text
 RoboVolunteers/
 ├── app/                                    # Flutter Web / Android / iOS application
+│   ├── assets/                             # changeLog.md and privacy.md
 │   ├── lib/
 │   │   ├── firebase_options.dart           # Firebase platform config (--dart-define or flutterfire)
 │   │   ├── features/

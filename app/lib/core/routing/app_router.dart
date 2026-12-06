@@ -8,6 +8,7 @@ import '../../features/auth_invites/state/auth_provider.dart';
 import '../../features/events/models/event_model.dart';
 import '../../features/events/state/events_provider.dart';
 import '../../features/navigation/screens/main_navigation_screen.dart';
+import '../../features/settings/screens/changelog_screen.dart';
 import '../../features/settings/screens/privacy_policy_screen.dart';
 import '../../features/volunteering/screens/event_roster_screen.dart';
 import '../utils/invite_link_utils.dart';
@@ -19,6 +20,7 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String admin = '/admin';
   static const String settings = '/settings';
+  static const String changelog = '/changelog';
   static const String privacy = '/privacy';
   static const String eventPrefix = '/event';
 
@@ -39,6 +41,7 @@ enum AppRouteKind {
   profile,
   admin,
   settings,
+  changelog,
   privacy,
 }
 
@@ -114,6 +117,12 @@ abstract final class AppRouter {
           canonicalPath: AppRoutes.settings,
           inviteCode: inviteCode,
         );
+      case 'changelog':
+        return ParsedAppRoute(
+          kind: AppRouteKind.changelog,
+          canonicalPath: AppRoutes.changelog,
+          inviteCode: inviteCode,
+        );
       case 'privacy':
         return ParsedAppRoute(
           kind: AppRouteKind.privacy,
@@ -165,6 +174,8 @@ abstract final class AppRouter {
         return const MainNavigationScreen(initialTab: AppNavTab.admin);
       case AppRouteKind.settings:
         return const MainNavigationScreen(initialTab: AppNavTab.settings);
+      case AppRouteKind.changelog:
+        return const ChangeLogScreen();
       case AppRouteKind.privacy:
         return const PrivacyPolicyScreen();
       case AppRouteKind.eventRoster:
@@ -180,6 +191,9 @@ abstract final class AppRouter {
     required bool firebaseReady,
     EventModel? event,
   }) {
+    if (parsed.kind == AppRouteKind.changelog) {
+      return const ChangeLogScreen();
+    }
     if (parsed.kind == AppRouteKind.privacy) {
       return const PrivacyPolicyScreen();
     }
@@ -236,6 +250,7 @@ abstract final class AppRouter {
   }) {
     final parsed = parseRoute(initialRouteName);
     if (parsed.kind != AppRouteKind.eventRoster &&
+        parsed.kind != AppRouteKind.changelog &&
         parsed.kind != AppRouteKind.privacy) {
       return [
         routeForPath(

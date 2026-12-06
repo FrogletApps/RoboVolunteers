@@ -20,6 +20,7 @@ import 'package:robovolunteers/features/events/state/events_provider.dart';
 import 'package:robovolunteers/features/navigation/screens/main_navigation_screen.dart';
 import 'package:robovolunteers/features/profile/models/volunteer_model.dart';
 import 'package:robovolunteers/features/profile/screens/profile_screen.dart';
+import 'package:robovolunteers/features/settings/screens/changelog_screen.dart';
 import 'package:robovolunteers/features/settings/screens/settings_screen.dart';
 import 'package:robovolunteers/features/settings/state/server_info_provider.dart';
 import 'package:robovolunteers/features/volunteering/models/signup_model.dart';
@@ -50,6 +51,9 @@ void main() {
 
       expect(AppRouter.parseRoute('/settings').kind, AppRouteKind.settings);
       expect(AppRouter.parseRoute('/Settings/').canonicalPath, '/settings');
+
+      expect(AppRouter.parseRoute('/changelog').kind, AppRouteKind.changelog);
+      expect(AppRouter.parseRoute('/ChangeLog/').canonicalPath, '/changelog');
 
       expect(AppRouter.parseRoute('/privacy').kind, AppRouteKind.privacy);
       expect(AppRouter.parseRoute('/Privacy/').canonicalPath, '/privacy');
@@ -129,6 +133,11 @@ void main() {
       final settingsRoutes = AppRouter.onGenerateInitialRoutes('/settings');
       expect(settingsRoutes.length, 1);
       expect(settingsRoutes.first.settings.name, '/settings');
+
+      final changelogRoutes = AppRouter.onGenerateInitialRoutes('/changelog');
+      expect(changelogRoutes.length, 2);
+      expect(changelogRoutes[0].settings.name, '/');
+      expect(changelogRoutes[1].settings.name, '/changelog');
 
       final privacyRoutes = AppRouter.onGenerateInitialRoutes('/privacy');
       expect(privacyRoutes.length, 2);
@@ -804,6 +813,42 @@ void main() {
       expect(find.byType(EventsListScreen), findsOneWidget);
       expect(find.byKey(const Key('main_bottom_navigation_bar')), findsOneWidget);
       expect(find.byKey(const Key('nav_destination_admin')), findsNothing);
+      expect(reportedUrls.last, equals('/'));
+    });
+
+    testWidgets(
+        'Deep linking directly to /changelog opens ChangeLogScreen without auth gate and backs to root',
+        (WidgetTester tester) async {
+      final reportedUrls = captureReportedBrowserLocations();
+      final authBackend = InMemoryAuthBackend();
+      addTearDown(authBackend.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authBackendProvider.overrideWithValue(authBackend),
+            otpAuthApiClientProvider.overrideWithValue(
+              OtpAuthApiClient(
+                httpClient: MockClient((_) async => http.Response('', 404)),
+              ),
+            ),
+          ],
+          child: const RoboVolunteersApp(initialRoute: '/changelog'),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChangeLogScreen), findsOneWidget);
+      expect(find.text('Release History'), findsOneWidget);
+      expect(reportedUrls.last, equals('/changelog'));
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
     });
   });

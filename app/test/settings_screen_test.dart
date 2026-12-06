@@ -10,6 +10,7 @@ import 'package:robovolunteers/core/utils/url_utils.dart';
 import 'package:robovolunteers/features/auth_invites/services/auth_service.dart';
 import 'package:robovolunteers/features/auth_invites/state/auth_provider.dart';
 import 'package:robovolunteers/features/profile/models/volunteer_model.dart';
+import 'package:robovolunteers/features/settings/screens/changelog_screen.dart';
 import 'package:robovolunteers/features/settings/screens/privacy_policy_screen.dart';
 import 'package:robovolunteers/features/settings/screens/settings_screen.dart';
 import 'package:robovolunteers/features/settings/state/server_info_provider.dart';
@@ -106,6 +107,7 @@ void main() {
             find.widgetWithText(ListTile, 'VEX Certification Courses');
         final aboutAppFinder = find.text('About RoboVolunteers');
         final currentVersionTitle = find.text('Current Version');
+        final changelogTile = find.widgetWithText(ListTile, 'Change Log');
         final viewSourceTile =
             find.widgetWithText(ListTile, 'View Source on GitHub');
         final privacyPolicyTile =
@@ -117,6 +119,7 @@ void main() {
         expect(certificationTile, findsOneWidget);
         expect(aboutAppFinder, findsOneWidget);
         expect(currentVersionTitle, findsOneWidget);
+        expect(changelogTile, findsOneWidget);
         expect(viewSourceTile, findsOneWidget);
         expect(privacyPolicyTile, findsOneWidget);
         expect(contactUsTile, findsOneWidget);
@@ -127,6 +130,7 @@ void main() {
         final certificationY = tester.getTopLeft(certificationTile).dy;
         final aboutAppY = tester.getTopLeft(aboutAppFinder).dy;
         final currentVersionY = tester.getTopLeft(currentVersionTitle).dy;
+        final changelogY = tester.getTopLeft(changelogTile).dy;
         final viewSourceY = tester.getTopLeft(viewSourceTile).dy;
         final privacyPolicyY = tester.getTopLeft(privacyPolicyTile).dy;
         final contactUsY = tester.getTopLeft(contactUsTile).dy;
@@ -135,7 +139,8 @@ void main() {
         expect(rolesGuideY, lessThan(certificationY));
         expect(certificationY, lessThan(aboutAppY));
         expect(aboutAppY, lessThan(currentVersionY));
-        expect(currentVersionY, lessThan(viewSourceY));
+        expect(currentVersionY, lessThan(changelogY));
+        expect(changelogY, lessThan(viewSourceY));
         expect(viewSourceY, lessThan(privacyPolicyY));
         expect(privacyPolicyY, lessThan(contactUsY));
 
@@ -339,6 +344,30 @@ void main() {
           find.textContaining('RoboVolunteers Privacy Policy'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'navigates to ChangeLogScreen when Change Log tile is tapped',
+      (tester) async {
+        await pumpSettingsScreen(
+          tester,
+          overrideVersion: '2026.12.6+60',
+        );
+
+        final changelogTile = find.widgetWithText(ListTile, 'Change Log');
+        expect(changelogTile, findsOneWidget);
+        await tester.ensureVisible(changelogTile);
+        await tester.pumpAndSettle();
+        await tester.tap(changelogTile);
+        await tester.runAsync(() async {
+          await Future.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ChangeLogScreen), findsOneWidget);
+        expect(find.text('Release History'), findsOneWidget);
+        expect(find.text('2026.12.6+60'), findsOneWidget);
       },
     );
   });

@@ -32,7 +32,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _version = '1.0.0+1';
+  String _version = '2026.12.6+60';
 
   @override
   void initState() {
@@ -488,6 +488,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   isDark,
                   serverInfo,
                   appEnv,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.history_rounded,
+                      color: colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'Change Log',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'View recent updates and release notes',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => AppRouter.push(context, AppRoutes.changelog),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Card(
