@@ -7,6 +7,7 @@ import '../../../core/utils/sku_utils.dart';
 import '../../../core/utils/url_utils.dart';
 import '../../../core/widgets/role_details_link.dart';
 import '../../events/models/event_model.dart';
+import '../../events/services/ical_export_service.dart';
 import '../../events/state/events_provider.dart';
 import '../../auth_invites/state/auth_provider.dart';
 import '../models/signup_model.dart';
@@ -268,46 +269,90 @@ class _EventRosterScreenState extends ConsumerState<EventRosterScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: progColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: progColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    event.program,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: progColor,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  event.sku,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: Text(
-                              event.program,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: progColor,
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                OutlinedButton.icon(
+                                  key: const Key('roster_export_ical_button'),
+                                  onPressed: () async {
+                                    final result = await ref
+                                        .read(icalExportServiceProvider)
+                                        .exportEvent(
+                                          event,
+                                          userSignup:
+                                              userSignupAsync.asData?.value,
+                                        );
+                                    if (!context.mounted) return;
+                                    await showIcalExportFeedback(
+                                        context, result);
+                                  },
+                                  icon: const Icon(Icons.file_download_outlined,
+                                      size: 14),
+                                  label: const Text('Export .ics',
+                                      style: TextStyle(fontSize: 12)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                                // Official VEX Events link button
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      UrlUtils.openVexEventsPage(event.sku),
+                                  icon: const Icon(Icons.launch, size: 14),
+                                  label: const Text('VEX Events Page',
+                                      style: TextStyle(fontSize: 12)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            event.sku,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          const Spacer(),
-                          // Official VEX Events link button
-                          OutlinedButton.icon(
-                            onPressed: () => UrlUtils.openVexEventsPage(event.sku),
-                            icon: const Icon(Icons.launch, size: 14),
-                            label: const Text('VEX Events Page', style: TextStyle(fontSize: 12)),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Text(

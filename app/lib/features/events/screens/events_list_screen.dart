@@ -2,10 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../volunteering/models/signup_model.dart';
 import '../../volunteering/state/volunteering_provider.dart';
+import '../models/event_model.dart';
+import '../services/ical_export_service.dart';
 import '../state/events_provider.dart';
+import '../utils/ical_utils.dart';
 import '../widgets/event_card.dart';
 import '../widgets/events_calendar_view.dart';
+
+enum _EventsExportScope {
+  myEvents,
+  myConfirmed,
+  shownEvents,
+}
 
 class EventsListScreen extends ConsumerStatefulWidget {
   final bool showAppBar;
@@ -33,6 +43,7 @@ class EventsListScreen extends ConsumerStatefulWidget {
 class _EventsListScreenState extends ConsumerState<EventsListScreen> {
   late final TextEditingController _searchController;
   bool _initialModeApplied = false;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -86,6 +97,234 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
         ref.read(eventSearchQueryProvider.notifier).setQuery(val);
       },
     );
+  }
+
+  Widget _buildExportMenuButton(
+    BuildContext context, {
+    required List<EventModel> shownEvents,
+    required bool hasActiveFilters,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final foregroundColor =
+        _isExporting ? colorScheme.onSurfaceVariant : colorScheme.primary;
+
+    return PopupMenuButton<_EventsExportScope>(
+      key: const Key('events_export_ical_button'),
+      tooltip: 'Export calendar (.ics)',
+      enabled: !_isExporting,
+      onSelected: (scope) =>
+          _handleBulkExport(scope, shownEvents, hasActiveFilters),
+      itemBuilder: (menuContext) => [
+        const PopupMenuItem<_EventsExportScope>(
+          key: Key('export_ical_my_events'),
+          value: _EventsExportScope.myEvents,
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.event_note_outlined),
+            title: Text('My Events'),
+            subtitle: Text('All events you are signed up for (.ics)'),
+          ),
+        ),
+        const PopupMenuItem<_EventsExportScope>(
+          key: Key('export_ical_my_confirmed'),
+          value: _EventsExportScope.myConfirmed,
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.check_circle_outline),
+            title: Text('My Confirmed Events'),
+            subtitle: Text('Only Confirmed signups (.ics)'),
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<_EventsExportScope>(
+          key: const Key('export_ical_shown_events'),
+          value: _EventsExportScope.shownEvents,
+          enabled: shownEvents.isNotEmpty,
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: Text(
+              hasActiveFilters
+                  ? 'Filtered Events (${shownEvents.length})'
+                  : 'All Shown Events (${shownEvents.length})',
+            ),
+            subtitle: const Text('Currently displayed events (.ics)'),
+          ),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: colorScheme.outline.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isExporting)
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: foregroundColor,
+                ),
+              )
+            else
+              Icon(
+                Icons.file_download_outlined,
+                size: 16,
+                color: foregroundColor,
+              ),
+            const SizedBox(width: 5),
+            Text(
+              'Export',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: foregroundColor,
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 18,
+              color: foregroundColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showExportMessage(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _handleBulkExport(
+    _EventsExportScope scope,
+    List<EventModel> shownEvents,
+    bool hasActiveFilters,
+  ) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      final exportService = ref.read(icalExportServiceProvider);
+
+      if (scope == _EventsExportScope.shownEvents) {
+        if (shownEvents.isEmpty) {
+          _showExportMessage('No events available to export.');
+          return;
+        }
+        final cachedSignups =
+            ref.read(myVolunteerSignupsProvider).asData?.value ??
+                const <EventSignupModel>[];
+        final signupsBySku = <String, EventSignupModel>{
+          for (final signup in cachedSignups)
+            if (signup.sku.trim().isNotEmpty)
+              signup.sku.trim().toUpperCase(): signup,
+        };
+        final result = await exportService.exportEvents(
+          events: shownEvents,
+          userSignupsBySku: signupsBySku,
+          fileName: buildEventsIcalFileName('events'),
+          calendarName: hasActiveFilters
+              ? 'RoboVolunteers - Filtered Events'
+              : 'RoboVolunteers Events',
+        );
+        if (!mounted) return;
+        await showIcalExportFeedback(context, result);
+        return;
+      }
+
+      final mySignups = await ref.read(myVolunteerSignupsProvider.future);
+      final relevantSignups = scope == _EventsExportScope.myConfirmed
+          ? mySignups.where((s) => s.isConfirmed).toList()
+          : mySignups;
+
+      if (relevantSignups.isEmpty) {
+        if (!mounted) return;
+        _showExportMessage(
+          scope == _EventsExportScope.myConfirmed
+              ? 'You have no confirmed events to export.'
+              : 'You are not signed up for any events yet.',
+        );
+        return;
+      }
+
+      final signupsBySku = <String, EventSignupModel>{
+        for (final signup in relevantSignups)
+          if (signup.sku.trim().isNotEmpty)
+            signup.sku.trim().toUpperCase(): signup,
+      };
+      if (signupsBySku.isEmpty) {
+        if (!mounted) return;
+        _showExportMessage('No valid event SKUs found for your signups.');
+        return;
+      }
+
+      final shownBySku = <String, EventModel>{
+        for (final event in shownEvents)
+          if (event.sku.trim().isNotEmpty)
+            event.sku.trim().toUpperCase(): event,
+      };
+      final missingSkus = signupsBySku.keys
+          .where((sku) => !shownBySku.containsKey(sku))
+          .toSet();
+      final exportList = <EventModel>[
+        for (final sku in signupsBySku.keys)
+          if (shownBySku.containsKey(sku)) shownBySku[sku]!,
+      ];
+
+      if (missingSkus.isNotEmpty) {
+        final fetched = await ref
+            .read(vexEventsServiceProvider)
+            .searchEventsBySkus(skus: missingSkus);
+        exportList.addAll(fetched);
+      }
+
+      final result = await exportService.exportEvents(
+        events: exportList,
+        userSignupsBySku: signupsBySku,
+        fileName: buildEventsIcalFileName(
+          scope == _EventsExportScope.myConfirmed
+              ? 'confirmed-events'
+              : 'my-events',
+        ),
+        calendarName: scope == _EventsExportScope.myConfirmed
+            ? 'RoboVolunteers - Confirmed Events'
+            : 'RoboVolunteers - My Events',
+      );
+      if (!mounted) return;
+      await showIcalExportFeedback(
+        context,
+        result,
+        emptyMessage: 'No matching events found to export.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showExportMessage(
+        'Unable to load your events for export. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
   }
 
   Widget _buildViewModeSelector(EventsViewMode activeViewMode) {
@@ -300,6 +539,11 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                   builder: (context, searchRowConstraints) {
                     final searchField = _buildSearchField(searchQuery);
                     final viewSelector = _buildViewModeSelector(activeViewMode);
+                    final exportButton = _buildExportMenuButton(
+                      context,
+                      shownEvents: eventsAsync.asData?.value ?? const [],
+                      hasActiveFilters: hasActiveFilters,
+                    );
 
                     if (searchRowConstraints.maxWidth <
                         EventsListScreen.kCompactSearchRowBreakpoint) {
@@ -308,7 +552,13 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                         children: [
                           searchField,
                           const SizedBox(height: 10),
-                          viewSelector,
+                          Row(
+                            children: [
+                              Expanded(child: viewSelector),
+                              const SizedBox(width: 8),
+                              exportButton,
+                            ],
+                          ),
                         ],
                       );
                     }
@@ -318,6 +568,8 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                         Expanded(child: searchField),
                         const SizedBox(width: 12),
                         viewSelector,
+                        const SizedBox(width: 8),
+                        exportButton,
                       ],
                     );
                   },

@@ -5,8 +5,11 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
 import '../../../core/utils/url_utils.dart';
+import '../../auth_invites/state/auth_provider.dart';
+import '../../volunteering/models/signup_model.dart';
 import '../../volunteering/state/volunteering_provider.dart';
 import '../models/event_model.dart';
+import '../services/ical_export_service.dart';
 import '../state/events_provider.dart';
 
 /// Formats an event start/end ISO date pair for human-readable UK display.
@@ -33,6 +36,32 @@ class EventCard extends ConsumerWidget {
     super.key,
     required this.event,
   });
+
+  EventSignupModel? _resolveUserSignup(
+    WidgetRef ref,
+    AsyncValue<List<EventSignupModel>> signupsAsync,
+  ) {
+    final cleanSku = event.sku.trim().toUpperCase();
+    final mySignups = ref.read(myVolunteerSignupsProvider).asData?.value;
+    if (mySignups != null && cleanSku.isNotEmpty) {
+      for (final signup in mySignups) {
+        if (signup.sku.trim().toUpperCase() == cleanSku) {
+          return signup;
+        }
+      }
+    }
+
+    final currentUserId = ref.read(currentVolunteerProvider)?.id;
+    final eventSignups = signupsAsync.asData?.value;
+    if (currentUserId != null && eventSignups != null) {
+      for (final signup in eventSignups) {
+        if (signup.volunteerId == currentUserId) {
+          return signup;
+        }
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,16 +108,33 @@ class EventCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    event.sku,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      event.sku,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  // Export to Calendar (.ics) Button
+                  IconButton(
+                    key: Key('event_card_export_ical_${event.sku}'),
+                    icon: const Icon(Icons.file_download_outlined, size: 18),
+                    tooltip: 'Export to calendar (.ics)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      final userSignup = _resolveUserSignup(ref, signupsAsync);
+                      final result = await ref
+                          .read(icalExportServiceProvider)
+                          .exportEvent(event, userSignup: userSignup);
+                      if (!context.mounted) return;
+                      await showIcalExportFeedback(context, result);
+                    },
+                  ),
                   // VEX Events External Link Button
                   IconButton(
                     icon: const Icon(Icons.open_in_new, size: 18),
