@@ -10,6 +10,7 @@ import 'package:robovolunteers/features/auth_invites/services/otp_auth_api_clien
 import 'package:robovolunteers/features/auth_invites/state/auth_provider.dart';
 import 'package:robovolunteers/features/events/services/vex_events_service.dart';
 import 'package:robovolunteers/features/events/state/events_provider.dart';
+import 'package:robovolunteers/features/events/widgets/event_date_range_picker_dialog.dart';
 import 'package:robovolunteers/features/profile/models/volunteer_model.dart';
 import 'package:robovolunteers/features/volunteering/models/signup_model.dart';
 import 'package:robovolunteers/features/volunteering/services/volunteer_repository.dart';
@@ -323,6 +324,10 @@ void main() {
       find.byKey(const Key('event_filters_vertical_divider')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const Key('event_filters_vertical_divider_2')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('clear_filters_button')), findsOneWidget);
 
     final group1Rect =
@@ -331,14 +336,25 @@ void main() {
         tester.getRect(find.byKey(const Key('event_filters_vertical_divider')));
     final group2Rect =
         tester.getRect(find.byKey(const Key('filter_group_signup_status')));
+    final divider2Rect = tester.getRect(
+      find.byKey(const Key('event_filters_vertical_divider_2')),
+    );
+    final dateGroupRect =
+        tester.getRect(find.byKey(const Key('filter_group_date_range')));
     final group3Rect =
         tester.getRect(find.byKey(const Key('filter_group_clear')));
 
     expect(dividerRect.left, greaterThanOrEqualTo(group1Rect.right));
     expect(group2Rect.left, greaterThanOrEqualTo(dividerRect.right));
+    expect(divider2Rect.left, greaterThanOrEqualTo(group2Rect.right));
+    expect(dateGroupRect.left, greaterThanOrEqualTo(divider2Rect.right));
     expect(group3Rect.left, greaterThan(group2Rect.right));
 
     expect((group1Rect.center.dy - group2Rect.center.dy).abs(), lessThan(4));
+    expect(
+      (group2Rect.center.dy - dateGroupRect.center.dy).abs(),
+      lessThan(4),
+    );
     expect((group2Rect.center.dy - group3Rect.center.dy).abs(), lessThan(4));
 
     // 1. Filter by Confirmed -> only RE-V5RC-26-9102
@@ -589,5 +605,483 @@ void main() {
       find.text('UK VEX V5RC National Championship 2026-2027'),
       findsNothing,
     );
+  });
+
+  group('Date Filter Unit & Widget Tests', () {
+    final fixedToday = DateTime(2026, 12, 6, 12, 0);
+
+    MockClient buildDatedEventsClient({List<Uri>? requestedUris}) {
+      final fixtures = [
+        {
+          'id': 60001,
+          'sku': 'RE-V5RC-25-1001',
+          'name': 'Historic 2025 Autumn Scrimmage',
+          'program': {'id': 1, 'code': 'V5RC'},
+          'season': {'id': 197, 'name': '2025-2026'},
+          'start': '2025-11-10T09:00:00Z',
+          'end': '2025-11-10T17:00:00Z',
+          'location': {
+            'venue': 'Old Hall',
+            'city': 'Leeds',
+            'region': 'Yorkshire',
+            'country': 'United Kingdom',
+          },
+        },
+        {
+          'id': 60002,
+          'sku': 'RE-VIQRC-26-2001',
+          'name': 'Past November 2026 IQ Qualifier',
+          'program': {'id': 41, 'code': 'VIQRC'},
+          'season': {'id': 203, 'name': '2026-2027'},
+          'start': '2026-11-20T09:00:00Z',
+          'end': '2026-11-20T17:00:00Z',
+          'location': {
+            'venue': 'Bristol Arena',
+            'city': 'Bristol',
+            'region': 'South West',
+            'country': 'United Kingdom',
+          },
+        },
+        {
+          'id': 60003,
+          'sku': 'RE-V5RC-26-3001',
+          'name': 'Ongoing Weekend Regional',
+          'program': {'id': 1, 'code': 'V5RC'},
+          'season': {'id': 204, 'name': '2026-2027'},
+          'start': '2026-12-05T09:00:00Z',
+          'end': '2026-12-06T17:00:00Z',
+          'location': {
+            'venue': 'NEC Birmingham',
+            'city': 'Birmingham',
+            'region': 'Midlands',
+            'country': 'United Kingdom',
+          },
+        },
+        {
+          'id': 60004,
+          'sku': 'RE-V5RC-26-4001',
+          'name': 'December Today Tournament',
+          'program': {'id': 1, 'code': 'V5RC'},
+          'season': {'id': 204, 'name': '2026-2027'},
+          'start': '2026-12-06T09:00:00Z',
+          'end': '2026-12-06T17:00:00Z',
+          'location': {
+            'venue': 'London ExCeL',
+            'city': 'London',
+            'region': 'Greater London',
+            'country': 'United Kingdom',
+          },
+        },
+        {
+          'id': 60005,
+          'sku': 'RE-VIQRC-26-5001',
+          'name': 'Mid-December IQ Challenge',
+          'program': {'id': 41, 'code': 'VIQRC'},
+          'season': {'id': 203, 'name': '2026-2027'},
+          'start': '2026-12-20T09:00:00Z',
+          'end': '2026-12-20T17:00:00Z',
+          'location': {
+            'venue': 'Manchester Central',
+            'city': 'Manchester',
+            'region': 'North West',
+            'country': 'United Kingdom',
+          },
+        },
+        {
+          'id': 60006,
+          'sku': 'RE-VEXU-27-6001',
+          'name': 'February 2027 VEX U Open',
+          'program': {'id': 4, 'code': 'VEX U'},
+          'season': {'id': 205, 'name': '2026-2027'},
+          'start': '2027-02-14T09:00:00Z',
+          'end': '2027-02-15T17:00:00Z',
+          'location': {
+            'venue': 'Oxford Union',
+            'city': 'Oxford',
+            'region': 'South East',
+            'country': 'United Kingdom',
+          },
+        },
+      ];
+
+      return MockClient((request) async {
+        requestedUris?.add(request.url);
+        final skuFilters = request.url.queryParametersAll['sku[]'] ?? const [];
+        final programFilters =
+            request.url.queryParametersAll['program[]'] ?? const [];
+        final seasonFilters =
+            request.url.queryParametersAll['season[]'] ?? const [];
+
+        final matched = fixtures.where((item) {
+          if (skuFilters.isNotEmpty && !skuFilters.contains(item['sku'])) {
+            return false;
+          }
+          if (programFilters.isNotEmpty) {
+            final prog = item['program'] as Map<String, dynamic>;
+            if (!programFilters.contains(prog['id'].toString())) {
+              return false;
+            }
+          }
+          if (seasonFilters.isNotEmpty) {
+            final season = item['season'] as Map<String, dynamic>;
+            if (!seasonFilters.contains(season['id'].toString())) {
+              return false;
+            }
+          }
+          return true;
+        }).toList();
+
+        return http.Response(jsonEncode({'data': matched}), 200);
+      });
+    }
+
+    test('EventDateFilter default and formatDateFilterChipLabel formatting',
+        () {
+      final defaultFilter = EventDateFilter.defaultForToday(fixedToday);
+      expect(defaultFilter.startDate, equals(DateTime.utc(2026, 12, 6)));
+      expect(defaultFilter.endDate, isNull);
+      expect(defaultFilter.isDefaultFor(fixedToday), isTrue);
+
+      expect(
+        formatDateFilterChipLabel(defaultFilter, fixedToday),
+        equals('From 6 Dec 2026'),
+      );
+      expect(
+        formatDateFilterChipLabel(
+          const EventDateFilter(startDate: null, endDate: null),
+          fixedToday,
+        ),
+        equals('All dates'),
+      );
+      expect(
+        formatDateFilterChipLabel(
+          EventDateFilter(
+            startDate: DateTime.utc(2026, 12, 6),
+            endDate: DateTime.utc(2026, 12, 6),
+          ),
+          fixedToday,
+        ),
+        equals('6 Dec 2026'),
+      );
+      expect(
+        formatDateFilterChipLabel(
+          EventDateFilter(
+            startDate: DateTime.utc(2026, 11, 1),
+            endDate: DateTime.utc(2026, 12, 31),
+          ),
+          fixedToday,
+        ),
+        equals('1 Nov – 31 Dec 2026'),
+      );
+      expect(
+        formatDateFilterChipLabel(
+          EventDateFilter(
+            startDate: DateTime.utc(2026, 12, 6),
+            endDate: DateTime.utc(2027, 1, 15),
+          ),
+          fixedToday,
+        ),
+        equals('6 Dec 2026 – 15 Jan 2027'),
+      );
+      expect(
+        formatDateFilterChipLabel(
+          EventDateFilter(
+            startDate: null,
+            endDate: DateTime.utc(2026, 12, 5),
+          ),
+          fixedToday,
+        ),
+        equals('Until 5 Dec 2026'),
+      );
+    });
+
+    test(
+        'VexEventsService date filtering handles ongoing events, bounds, and out-of-season API queries',
+        () async {
+      final requestedUris = <Uri>[];
+      final service = VexEventsService(
+        client: buildDatedEventsClient(requestedUris: requestedUris),
+      );
+
+      // Current-season startDate=2026-12-06: keeps season[], excludes Nov 2026, includes ongoing Dec 5-6
+      final upcoming = await service.searchUkEvents(
+        startDate: DateTime.utc(2026, 12, 6),
+      );
+      expect(
+        requestedUris.last.queryParametersAll['season[]'],
+        equals(['204', '203', '205', '206']),
+      );
+      expect(
+        requestedUris.last.queryParameters.containsKey('start'),
+        isFalse,
+      );
+      expect(
+        upcoming.map((e) => e.sku).toSet(),
+        equals({
+          'RE-V5RC-26-3001',
+          'RE-V5RC-26-4001',
+          'RE-VIQRC-26-5001',
+          'RE-VEXU-27-6001',
+        }),
+      );
+
+      // Bounded endDate=2026-12-20 excludes February 2027 event
+      final bounded = await service.searchUkEvents(
+        startDate: DateTime.utc(2026, 12, 6),
+        endDate: DateTime.utc(2026, 12, 20),
+      );
+      expect(
+        bounded.map((e) => e.sku).toSet(),
+        equals({
+          'RE-V5RC-26-3001',
+          'RE-V5RC-26-4001',
+          'RE-VIQRC-26-5001',
+        }),
+      );
+
+      // Out-of-season startDate=2025-11-01: omits season[], passes RFC 3339 start/end, returns 2025 event
+      final older = await service.searchUkEvents(
+        startDate: DateTime.utc(2025, 11, 1),
+        endDate: DateTime.utc(2025, 11, 30),
+      );
+      expect(
+        requestedUris.last.queryParametersAll['season[]'],
+        isNull,
+      );
+      expect(
+        requestedUris.last.queryParameters['start'],
+        equals('2025-11-01T00:00:00Z'),
+      );
+      expect(
+        requestedUris.last.queryParameters['end'],
+        equals('2025-11-30T23:59:59Z'),
+      );
+      expect(older.map((e) => e.sku).toList(), equals(['RE-V5RC-25-1001']));
+
+      // searchEventsBySkus also respects date range
+      final bySkuFiltered = await service.searchEventsBySkus(
+        skus: {'RE-VIQRC-26-2001', 'RE-V5RC-26-4001'},
+        startDate: DateTime.utc(2026, 12, 6),
+      );
+      expect(
+        bySkuFiltered.map((e) => e.sku).toList(),
+        equals(['RE-V5RC-26-4001']),
+      );
+    });
+
+    testWidgets(
+        'EventsListScreen defaults to today onward with no end date and lets users pick older or bounded date ranges',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final authBackend = InMemoryAuthBackend(
+        initialSession: alexSession,
+        initialProfile: alexVolunteer,
+      );
+      addTearDown(authBackend.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          calendarClockProvider.overrideWithValue(() => fixedToday),
+          authBackendProvider.overrideWithValue(authBackend),
+          otpAuthApiClientProvider.overrideWithValue(
+            OtpAuthApiClient(httpClient: offlineClient),
+          ),
+          signupStoreProvider.overrideWithValue(InMemorySignupStore()),
+          vexEventsServiceProvider
+              .overrideWithValue(VexEventsService(client: buildDatedEventsClient())),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RoboVolunteersApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default state: startDate == 2026-12-06, endDate == null
+      final initialFilter = container.read(eventDateFilterProvider);
+      expect(initialFilter.startDate, equals(DateTime.utc(2026, 12, 6)));
+      expect(initialFilter.endDate, isNull);
+      expect(find.text('From 6 Dec 2026'), findsOneWidget);
+
+      // Past events are hidden; ongoing multi-day, today, and future events are shown
+      expect(find.text('Historic 2025 Autumn Scrimmage'), findsNothing);
+      expect(find.text('Past November 2026 IQ Qualifier'), findsNothing);
+      expect(find.text('Ongoing Weekend Regional'), findsOneWidget);
+      expect(find.text('December Today Tournament'), findsOneWidget);
+      expect(find.text('Mid-December IQ Challenge'), findsOneWidget);
+      expect(find.text('February 2027 VEX U Open'), findsOneWidget);
+
+      // Open dialog: verifies start is Sun, 6 Dec 2026 and end is No end date
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Filter by Date'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('date_filter_start_field')),
+          matching: find.text('Sun, 6 Dec 2026'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('No end date'), findsOneWidget);
+
+      // Pick "All dates" preset and Apply -> older events become visible
+      await tester.tap(find.byKey(const Key('date_preset_all_dates')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('All dates'), findsOneWidget);
+      expect(find.text('Historic 2025 Autumn Scrimmage'), findsOneWidget);
+      expect(find.text('Past November 2026 IQ Qualifier'), findsOneWidget);
+      expect(find.text('February 2027 VEX U Open'), findsOneWidget);
+
+      // Open dialog and pick "Past events" preset -> shows only past events
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_preset_past_events')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Until 5 Dec 2026'), findsOneWidget);
+      expect(find.text('Historic 2025 Autumn Scrimmage'), findsOneWidget);
+      expect(find.text('Past November 2026 IQ Qualifier'), findsOneWidget);
+      expect(find.text('December Today Tournament'), findsNothing);
+
+      // Open dialog and pick "Next 30 days" -> excludes February 2027
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_preset_next_30_days')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('6 Dec 2026 – 5 Jan 2027'), findsOneWidget);
+      expect(find.text('December Today Tournament'), findsOneWidget);
+      expect(find.text('Mid-December IQ Challenge'), findsOneWidget);
+      expect(find.text('February 2027 VEX U Open'), findsNothing);
+
+      // Clear End Date in dialog -> restores open-ended upcoming events
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_clear_end_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('From 6 Dec 2026'), findsOneWidget);
+      expect(find.text('February 2027 VEX U Open'), findsOneWidget);
+
+      // Pick custom start date (1 Nov 2026) via start date picker
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_start_field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('From 1 Nov 2026'), findsOneWidget);
+      expect(find.text('Past November 2026 IQ Qualifier'), findsOneWidget);
+      expect(find.text('Historic 2025 Autumn Scrimmage'), findsNothing);
+
+      // Tap Clear -> resets back to default (From 6 Dec 2026) and hides older events
+      await tester.tap(find.byKey(const Key('clear_filters_button')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(eventDateFilterProvider),
+        equals(EventDateFilter.defaultForToday(fixedToday)),
+      );
+      expect(find.text('From 6 Dec 2026'), findsOneWidget);
+      expect(find.text('Past November 2026 IQ Qualifier'), findsNothing);
+    });
+
+    testWidgets(
+        'Date range calendar picker and narrow 360px viewport work without overflow',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final authBackend = InMemoryAuthBackend(
+        initialSession: alexSession,
+        initialProfile: alexVolunteer,
+      );
+      addTearDown(authBackend.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          calendarClockProvider.overrideWithValue(() => fixedToday),
+          authBackendProvider.overrideWithValue(authBackend),
+          otpAuthApiClientProvider.overrideWithValue(
+            OtpAuthApiClient(httpClient: offlineClient),
+          ),
+          signupStoreProvider.overrideWithValue(InMemorySignupStore()),
+          vexEventsServiceProvider
+              .overrideWithValue(VexEventsService(client: buildDatedEventsClient())),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RoboVolunteersApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('filter_group_date_range')), findsOneWidget);
+
+      final filterGroupCenter =
+          tester.getCenter(find.byKey(const Key('filter_group_date_range')));
+      expect((filterGroupCenter.dx - 180.0).abs(), lessThan(2.0));
+
+      // Open dialog on narrow viewport and launch showDateRangePicker
+      await tester.tap(find.byKey(const Key('event_date_filter_button')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.byKey(const Key('date_filter_open_range_picker_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Select Dec 6 .. Dec 20 in December 2026
+      await tester.tap(find.text('6').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('date_filter_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('6 Dec – 20 Dec 2026'), findsOneWidget);
+      expect(find.text('December Today Tournament'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Mid-December IQ Challenge'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Mid-December IQ Challenge'), findsOneWidget);
+      expect(find.text('February 2027 VEX U Open'), findsNothing);
+    });
   });
 }

@@ -162,6 +162,7 @@ void main() {
     );
 
     MockClient buildMockEventsClient() {
+      final now = DateTime.now();
       final fixtures = [
         {
           'id': 54101,
@@ -169,8 +170,8 @@ void main() {
           'name': 'UK VEX V5RC National Championship 2026-2027',
           'program': {'id': 1, 'code': 'V5RC'},
           'season': {'id': 204, 'name': '2026-2027'},
-          'start': '2026-11-14T09:00:00Z',
-          'end': '2026-11-15T17:00:00Z',
+          'start': now.add(const Duration(days: 14)).toIso8601String(),
+          'end': now.add(const Duration(days: 15)).toIso8601String(),
           'location': {
             'venue': 'Telford International Centre',
             'city': 'Telford',
@@ -184,8 +185,8 @@ void main() {
           'name': 'London South VEX IQ Robotics Challenge',
           'program': {'id': 41, 'code': 'VIQRC'},
           'season': {'id': 203, 'name': '2026-2027'},
-          'start': '2026-11-07T09:00:00Z',
-          'end': '2026-11-07T17:00:00Z',
+          'start': now.add(const Duration(days: 7)).toIso8601String(),
+          'end': now.add(const Duration(days: 7)).toIso8601String(),
           'location': {
             'venue': 'Queen Elizabeth Olympic Park',
             'city': 'London',

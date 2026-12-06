@@ -2,6 +2,7 @@
 
 ## 2026.12.6+60
 
+- **Events Date Filter**: Added a date range picker to the Events list (defaulting to today onward with no end date) so volunteers can hide past tournaments by default or browse older events and custom date ranges.
 - **Change Log**: Added an in-app Change Log screen accessible from Settings and `/changelog` with release search and filtering.
 - **Calendar Export**: Added iCal (`.ics`) calendar export for events you have volunteered for.
 - **Privacy Policy & Version Info**: Added the Privacy Policy screen (`/privacy`) and Settings version/server debug info card.

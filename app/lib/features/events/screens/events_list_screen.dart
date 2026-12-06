@@ -7,8 +7,10 @@ import '../../volunteering/state/volunteering_provider.dart';
 import '../models/event_model.dart';
 import '../services/ical_export_service.dart';
 import '../state/events_provider.dart';
+import '../utils/calendar_utils.dart';
 import '../utils/ical_utils.dart';
 import '../widgets/event_card.dart';
+import '../widgets/event_date_range_picker_dialog.dart';
 import '../widgets/events_calendar_view.dart';
 
 enum _EventsExportScope {
@@ -369,7 +371,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
       for (var i = 0; i < kEventTypeFilterOptions.length; i++)
         Padding(
           padding: EdgeInsets.only(
-            right: i < kEventTypeFilterOptions.length - 1 ? 8 : 0,
+            right: i < kEventTypeFilterOptions.length - 1 ? 6 : 0,
           ),
           child: Builder(
             builder: (context) {
@@ -378,6 +380,9 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
               return FilterChip(
                 label: Text(prog),
                 selected: isSelected,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 selectedColor: AppTheme.brandGreen.withValues(alpha: 0.15),
                 checkmarkColor: AppTheme.brandGreen,
                 labelStyle: TextStyle(
@@ -402,7 +407,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
       for (var i = 0; i < kSignupStatusFilterOptions.length; i++)
         Padding(
           padding: EdgeInsets.only(
-            right: i < kSignupStatusFilterOptions.length - 1 ? 8 : 0,
+            right: i < kSignupStatusFilterOptions.length - 1 ? 6 : 0,
           ),
           child: Builder(
             builder: (context) {
@@ -412,6 +417,9 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
               return FilterChip(
                 label: Text(option),
                 selected: isSelected,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 selectedColor: accent.withValues(alpha: 0.15),
                 checkmarkColor: accent,
                 labelStyle: TextStyle(
@@ -429,6 +437,50 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
           ),
         ),
     ];
+  }
+
+  Widget _buildDateFilterChip(
+    BuildContext context, {
+    required EventDateFilter dateFilter,
+    required DateTime today,
+    required bool isCustomDateFilter,
+  }) {
+    final label = formatDateFilterChipLabel(dateFilter, today);
+    return ActionChip(
+      key: const Key('event_date_filter_button'),
+      tooltip: 'Filter by date range',
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      avatar: Icon(
+        Icons.date_range_outlined,
+        size: 16,
+        color: isCustomDateFilter ? AppTheme.brandGreen : null,
+      ),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: isCustomDateFilter ? FontWeight.bold : FontWeight.normal,
+          color: isCustomDateFilter ? AppTheme.brandGreen : null,
+        ),
+      ),
+      backgroundColor: isCustomDateFilter
+          ? AppTheme.brandGreen.withValues(alpha: 0.15)
+          : null,
+      onPressed: () async {
+        final result = await showEventDateRangeFilterDialog(
+          context,
+          initialFilter: dateFilter,
+          today: today,
+        );
+        if (result == null || !mounted) return;
+        ref.read(eventDateFilterProvider.notifier).setDateRange(
+              startDate: result.startDate,
+              endDate: result.endDate,
+            );
+      },
+    );
   }
 
   Widget _buildClearButton(bool hasActiveFilters) {
@@ -454,6 +506,7 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
       ),
       style: TextButton.styleFrom(
         visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
     );
@@ -463,26 +516,47 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     required String searchQuery,
     required String selectedProgram,
     required String? selectedSignupFilter,
+    required EventDateFilter dateFilter,
+    required DateTime today,
   }) {
     final hasSearchQuery = searchQuery.trim().isNotEmpty;
     final isAllPrograms = selectedProgram == 'All';
+    final isDefaultDateFilter = dateFilter.isDefaultFor(today);
     var emptyTitle = 'No events match your filters.';
     var emptySubtitle =
         'Tap Clear to reset filters or search with another keyword.';
 
     if (!hasSearchQuery && isAllPrograms && selectedSignupFilter != null) {
-      if (selectedSignupFilter == kConfirmedFilter) {
-        emptyTitle = 'You have no confirmed events yet.';
-        emptySubtitle =
-            'Confirm your attendance on an event or tap Clear to view all events.';
-      } else if (selectedSignupFilter == kAvailableFilter) {
-        emptyTitle = 'You have no events marked as Available.';
-        emptySubtitle =
-            'Mark yourself as Available on an event or tap Clear to view all events.';
+      if (isDefaultDateFilter) {
+        if (selectedSignupFilter == kConfirmedFilter) {
+          emptyTitle = 'You have no confirmed events yet.';
+          emptySubtitle =
+              'Confirm your attendance on an event or tap Clear to view all events.';
+        } else if (selectedSignupFilter == kAvailableFilter) {
+          emptyTitle = 'You have no events marked as Available.';
+          emptySubtitle =
+              'Mark yourself as Available on an event or tap Clear to view all events.';
+        } else {
+          emptyTitle = 'You are not signed up for any events yet.';
+          emptySubtitle =
+              'Select an event to register as Available or Confirmed, or tap Clear to view all events.';
+        }
       } else {
-        emptyTitle = 'You are not signed up for any events yet.';
+        emptyTitle = 'No matching signups in this date range.';
         emptySubtitle =
-            'Select an event to register as Available or Confirmed, or tap Clear to view all events.';
+            'Adjust the date filter or tap Clear to reset filters.';
+      }
+    } else if (!hasSearchQuery &&
+        isAllPrograms &&
+        selectedSignupFilter == null) {
+      if (isDefaultDateFilter) {
+        emptyTitle = 'No upcoming events found.';
+        emptySubtitle =
+            'Adjust the date filter to view older events or check back later.';
+      } else {
+        emptyTitle = 'No events match your date range.';
+        emptySubtitle =
+            'Adjust the date filter or tap Clear to reset filters.';
       }
     }
 
@@ -501,6 +575,8 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
     final selectedProgram = ref.watch(selectedProgramFilterProvider);
     final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
     final searchQuery = ref.watch(eventSearchQueryProvider);
+    final dateFilter = ref.watch(eventDateFilterProvider);
+    final today = normalizeCalendarDate(ref.watch(calendarClockProvider)());
     final providerViewMode = ref.watch(eventsViewModeProvider);
 
     final activeViewMode =
@@ -508,9 +584,11 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
             ? widget.initialViewMode!
             : providerViewMode;
 
+    final isCustomDateFilter = !dateFilter.isDefaultFor(today);
     final hasActiveFilters = selectedProgram != 'All' ||
         selectedSignupFilter != null ||
-        searchQuery.trim().isNotEmpty;
+        searchQuery.trim().isNotEmpty ||
+        isCustomDateFilter;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final headerBorderColor =
@@ -582,6 +660,12 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                         _buildEventTypeChips(selectedProgram);
                     final signupStatusChips =
                         _buildSignupStatusChips(selectedSignupFilter);
+                    final dateFilterChip = _buildDateFilterChip(
+                      context,
+                      dateFilter: dateFilter,
+                      today: today,
+                      isCustomDateFilter: isCustomDateFilter,
+                    );
                     final clearButton = _buildClearButton(hasActiveFilters);
 
                     if (constraints.maxWidth <
@@ -625,6 +709,23 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                             color: dividerColor,
                           ),
                           Center(
+                            key: const Key('filter_group_date_range'),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [dateFilterChip],
+                              ),
+                            ),
+                          ),
+                          Divider(
+                            key: const Key(
+                                'event_filters_horizontal_divider_3'),
+                            height: 14,
+                            thickness: 1,
+                            color: dividerColor,
+                          ),
+                          Center(
                             key: const Key('filter_group_clear'),
                             child: clearButton,
                           ),
@@ -634,11 +735,13 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
 
                     return Row(
                       key: const Key('filters_single_line_layout'),
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Row(
                                   key: const Key('filter_group_event_types'),
@@ -651,13 +754,26 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                                   width: 1,
                                   height: 24,
                                   margin: const EdgeInsets.symmetric(
-                                      horizontal: 12),
+                                      horizontal: 10),
                                   color: dividerColor,
                                 ),
                                 Row(
                                   key: const Key('filter_group_signup_status'),
                                   mainAxisSize: MainAxisSize.min,
                                   children: signupStatusChips,
+                                ),
+                                Container(
+                                  key: const Key(
+                                      'event_filters_vertical_divider_2'),
+                                  width: 1,
+                                  height: 24,
+                                  margin: const EdgeInsets.symmetric(
+                                      horizontal: 10),
+                                  color: dividerColor,
+                                ),
+                                KeyedSubtree(
+                                  key: const Key('filter_group_date_range'),
+                                  child: dateFilterChip,
                                 ),
                               ],
                             ),
@@ -719,6 +835,8 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                   searchQuery: searchQuery,
                   selectedProgram: selectedProgram,
                   selectedSignupFilter: selectedSignupFilter,
+                  dateFilter: dateFilter,
+                  today: today,
                 );
 
                 if (activeViewMode == EventsViewMode.calendar) {

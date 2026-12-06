@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/event_model.dart';
 import '../services/vex_events_service.dart';
@@ -124,11 +125,114 @@ final eventSearchQueryProvider =
   EventSearchQueryNotifier.new,
 );
 
-/// Reset all active event filters and search back to showing all events
+@immutable
+class EventDateFilter {
+  final DateTime? startDate;
+  final DateTime? endDate;
+
+  const EventDateFilter({
+    this.startDate,
+    this.endDate,
+  });
+
+  factory EventDateFilter.defaultForToday(DateTime today) => EventDateFilter(
+        startDate: normalizeCalendarDate(today),
+        endDate: null,
+      );
+
+  bool isDefaultFor(DateTime today) =>
+      startDate == normalizeCalendarDate(today) && endDate == null;
+
+  bool get hasAnyBound => startDate != null || endDate != null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EventDateFilter &&
+          runtimeType == other.runtimeType &&
+          startDate == other.startDate &&
+          endDate == other.endDate;
+
+  @override
+  int get hashCode => Object.hash(startDate, endDate);
+}
+
+class EventDateFilterNotifier extends Notifier<EventDateFilter> {
+  @override
+  EventDateFilter build() {
+    final today = ref.watch(calendarClockProvider)();
+    return EventDateFilter.defaultForToday(today);
+  }
+
+  void setDateRange({DateTime? startDate, DateTime? endDate}) {
+    var normalizedStart =
+        startDate != null ? normalizeCalendarDate(startDate) : null;
+    var normalizedEnd =
+        endDate != null ? normalizeCalendarDate(endDate) : null;
+    if (normalizedStart != null &&
+        normalizedEnd != null &&
+        normalizedEnd.isBefore(normalizedStart)) {
+      final swapped = normalizedStart;
+      normalizedStart = normalizedEnd;
+      normalizedEnd = swapped;
+    }
+    state = EventDateFilter(
+      startDate: normalizedStart,
+      endDate: normalizedEnd,
+    );
+  }
+
+  void setStartDate(DateTime? startDate) {
+    final normalizedStart =
+        startDate != null ? normalizeCalendarDate(startDate) : null;
+    var nextEnd = state.endDate;
+    if (normalizedStart != null &&
+        nextEnd != null &&
+        nextEnd.isBefore(normalizedStart)) {
+      nextEnd = normalizedStart;
+    }
+    state = EventDateFilter(
+      startDate: normalizedStart,
+      endDate: nextEnd,
+    );
+  }
+
+  void setEndDate(DateTime? endDate) {
+    final normalizedEnd =
+        endDate != null ? normalizeCalendarDate(endDate) : null;
+    var nextStart = state.startDate;
+    if (normalizedEnd != null &&
+        nextStart != null &&
+        nextStart.isAfter(normalizedEnd)) {
+      nextStart = normalizedEnd;
+    }
+    state = EventDateFilter(
+      startDate: nextStart,
+      endDate: normalizedEnd,
+    );
+  }
+
+  void resetToDefault() {
+    final today = ref.read(calendarClockProvider)();
+    state = EventDateFilter.defaultForToday(today);
+  }
+
+  void clearDates() {
+    state = const EventDateFilter(startDate: null, endDate: null);
+  }
+}
+
+final eventDateFilterProvider =
+    NotifierProvider<EventDateFilterNotifier, EventDateFilter>(
+  EventDateFilterNotifier.new,
+);
+
+/// Reset all active event filters and search back to showing default events
 void clearAllEventFilters(WidgetRef ref) {
   ref.read(selectedProgramFilterProvider.notifier).setProgram('All');
   ref.read(selectedSignupFilterProvider.notifier).setFilter(null);
   ref.read(eventSearchQueryProvider.notifier).setQuery('');
+  ref.read(eventDateFilterProvider.notifier).resetToDefault();
 }
 
 final ukEventsListProvider = FutureProvider<List<EventModel>>((ref) async {
@@ -136,6 +240,7 @@ final ukEventsListProvider = FutureProvider<List<EventModel>>((ref) async {
   final selectedProgram = ref.watch(selectedProgramFilterProvider);
   final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
   final query = ref.watch(eventSearchQueryProvider);
+  final dateFilter = ref.watch(eventDateFilterProvider);
   final cleanQuery = query.isEmpty ? null : query;
   final cleanProgram = selectedProgram == 'All' ? null : selectedProgram;
 
@@ -155,12 +260,17 @@ final ukEventsListProvider = FutureProvider<List<EventModel>>((ref) async {
       skus: signedUpSkus,
       program: cleanProgram,
       query: cleanQuery,
+      startDate: dateFilter.startDate,
+      endDate: dateFilter.endDate,
     );
   }
 
   return service.searchUkEvents(
     program: cleanProgram,
     query: cleanQuery,
+    startDate: dateFilter.startDate,
+    endDate: dateFilter.endDate,
+    includeAllSeasons: dateFilter.startDate == null,
   );
 });
 

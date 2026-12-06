@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/utils/sku_utils.dart';
 import '../models/event_model.dart';
+import '../utils/calendar_utils.dart';
 
 class VexEventsException implements Exception {
   final String message;
@@ -20,6 +21,14 @@ class VexEventsService {
   static const String proxyBaseUrl = 'https://robovolunteers.link/api/vexevents';
   static const String testProxyBaseUrl =
       'https://test.robovolunteers.link/api/vexevents';
+  static final DateTime currentSeasonStart = DateTime.utc(2026, 5, 1);
+  static final DateTime currentSeasonEnd = DateTime.utc(2027, 6, 30);
+
+  /// Formats [date] as strict RFC 3339 without fractional seconds for the VEX Events API.
+  static String formatApiTimestamp(DateTime date, {bool endOfDay = false}) {
+    final dayKey = formatCalendarDayKey(normalizeCalendarDate(date));
+    return '${dayKey}T${endOfDay ? '23:59:59' : '00:00:00'}Z';
+  }
 
   VexEventsService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -109,11 +118,36 @@ class VexEventsService {
     return matchesName || matchesSku || matchesCity || matchesVenue;
   }
 
+  bool _matchesDateRange(
+    EventModel event, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    final normalizedStart =
+        startDate != null ? normalizeCalendarDate(startDate) : null;
+    final normalizedEnd =
+        endDate != null ? normalizeCalendarDate(endDate) : null;
+    if (normalizedStart == null && normalizedEnd == null) return true;
+
+    final span = resolveEventDateSpan(event);
+    if (span == null) return false;
+
+    if (normalizedStart != null && span.end.isBefore(normalizedStart)) {
+      return false;
+    }
+    if (normalizedEnd != null && span.start.isAfter(normalizedEnd)) {
+      return false;
+    }
+    return true;
+  }
+
   /// Fetch events matching a set of SKUs (used for signup/status filters)
   Future<List<EventModel>> searchEventsBySkus({
     required Set<String> skus,
     String? program,
     String? query,
+    DateTime? startDate,
+    DateTime? endDate,
   }) async {
     final normalizedSkus = skus
         .map((s) => s.trim().toUpperCase())
@@ -172,7 +206,8 @@ class VexEventsService {
         .where((e) =>
             normalizedSkus.contains(e.sku.trim().toUpperCase()) &&
             _matchesProgram(e, program) &&
-            _matchesQuery(e, query))
+            _matchesQuery(e, query) &&
+            _matchesDateRange(e, startDate: startDate, endDate: endDate))
         .toList();
   }
 
@@ -180,9 +215,17 @@ class VexEventsService {
   Future<List<EventModel>> searchUkEvents({
     String? query,
     String? program,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool includeAllSeasons = false,
     int page = 1,
     int perPage = 250,
   }) async {
+    final normalizedStart =
+        startDate != null ? normalizeCalendarDate(startDate) : null;
+    final normalizedEnd =
+        endDate != null ? normalizeCalendarDate(endDate) : null;
+
     final queryParams = <String, List<String>>{
       'page': [page.toString()],
       'per_page': [perPage.toString()],
@@ -196,9 +239,27 @@ class VexEventsService {
       }
     }
 
-    final seasonIds = _getProgramSeasonIds(program);
-    if (seasonIds.isNotEmpty) {
-      queryParams['season[]'] = seasonIds.map((id) => id.toString()).toList();
+    final queriesOutsideCurrentSeason = includeAllSeasons ||
+        (normalizedStart == null && normalizedEnd != null) ||
+        (normalizedStart != null &&
+            (normalizedStart.isBefore(currentSeasonStart) ||
+                normalizedStart.isAfter(currentSeasonEnd))) ||
+        (normalizedEnd != null &&
+            (normalizedEnd.isBefore(currentSeasonStart) ||
+                normalizedEnd.isAfter(currentSeasonEnd)));
+
+    if (queriesOutsideCurrentSeason) {
+      if (normalizedStart != null) {
+        queryParams['start'] = [formatApiTimestamp(normalizedStart)];
+      }
+      if (normalizedEnd != null) {
+        queryParams['end'] = [formatApiTimestamp(normalizedEnd, endOfDay: true)];
+      }
+    } else {
+      final seasonIds = _getProgramSeasonIds(program);
+      if (seasonIds.isNotEmpty) {
+        queryParams['season[]'] = seasonIds.map((id) => id.toString()).toList();
+      }
     }
 
     final programIds = _getProgramIds(program);
@@ -228,8 +289,14 @@ class VexEventsService {
                 .map((e) => EventModel.fromJson(e as Map<String, dynamic>))
                 .toList();
             return events
-                .where(
-                    (e) => _matchesProgram(e, program) && _matchesQuery(e, query))
+                .where((e) =>
+                    _matchesProgram(e, program) &&
+                    _matchesQuery(e, query) &&
+                    _matchesDateRange(
+                      e,
+                      startDate: normalizedStart,
+                      endDate: normalizedEnd,
+                    ))
                 .toList();
           }
         }
