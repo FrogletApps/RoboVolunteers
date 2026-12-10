@@ -45,4 +45,4 @@
 
 ## 2026.9.9+3
 
-- **Initial Release**: Launched RoboVolunteers with invite-only sign-in, volunteer qualification profiles, VEX Events browsing, and event volunteer rosters.
+- **Initial Release**: Launched with invite-only sign-in, volunteer qualification profiles, VEX Events browsing, and event volunteer rosters.
