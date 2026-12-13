@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth_invites/state/auth_provider.dart';
 import '../../volunteering/models/signup_model.dart';
 import '../../volunteering/state/volunteering_provider.dart';
 import '../models/event_model.dart';
@@ -571,9 +572,11 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
       }
     });
 
+    final isAuthenticated = ref.watch(isAuthenticatedProvider);
     final eventsAsync = ref.watch(ukEventsListProvider);
     final selectedProgram = ref.watch(selectedProgramFilterProvider);
-    final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
+    final selectedSignupFilter =
+        isAuthenticated ? ref.watch(selectedSignupFilterProvider) : null;
     final searchQuery = ref.watch(eventSearchQueryProvider);
     final dateFilter = ref.watch(eventDateFilterProvider);
     final today = normalizeCalendarDate(ref.watch(calendarClockProvider)());
@@ -617,11 +620,13 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                   builder: (context, searchRowConstraints) {
                     final searchField = _buildSearchField(searchQuery);
                     final viewSelector = _buildViewModeSelector(activeViewMode);
-                    final exportButton = _buildExportMenuButton(
-                      context,
-                      shownEvents: eventsAsync.asData?.value ?? const [],
-                      hasActiveFilters: hasActiveFilters,
-                    );
+                    final exportButton = isAuthenticated
+                        ? _buildExportMenuButton(
+                            context,
+                            shownEvents: eventsAsync.asData?.value ?? const [],
+                            hasActiveFilters: hasActiveFilters,
+                          )
+                        : null;
 
                     if (searchRowConstraints.maxWidth <
                         EventsListScreen.kCompactSearchRowBreakpoint) {
@@ -633,8 +638,10 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                           Row(
                             children: [
                               Expanded(child: viewSelector),
-                              const SizedBox(width: 8),
-                              exportButton,
+                              if (exportButton != null) ...[
+                                const SizedBox(width: 8),
+                                exportButton,
+                              ],
                             ],
                           ),
                         ],
@@ -646,8 +653,10 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                         Expanded(child: searchField),
                         const SizedBox(width: 12),
                         viewSelector,
-                        const SizedBox(width: 8),
-                        exportButton,
+                        if (exportButton != null) ...[
+                          const SizedBox(width: 8),
+                          exportButton,
+                        ],
                       ],
                     );
                   },
@@ -691,23 +700,25 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                             thickness: 1,
                             color: dividerColor,
                           ),
-                          Center(
-                            key: const Key('filter_group_signup_status'),
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: signupStatusChips,
+                          if (isAuthenticated) ...[
+                            Center(
+                              key: const Key('filter_group_signup_status'),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: signupStatusChips,
+                                ),
                               ),
                             ),
-                          ),
-                          Divider(
-                            key: const Key(
-                                'event_filters_horizontal_divider_2'),
-                            height: 14,
-                            thickness: 1,
-                            color: dividerColor,
-                          ),
+                            Divider(
+                              key: const Key(
+                                  'event_filters_horizontal_divider_2'),
+                              height: 14,
+                              thickness: 1,
+                              color: dividerColor,
+                            ),
+                          ],
                           Center(
                             key: const Key('filter_group_date_range'),
                             child: SingleChildScrollView(
@@ -757,20 +768,23 @@ class _EventsListScreenState extends ConsumerState<EventsListScreen> {
                                       horizontal: 10),
                                   color: dividerColor,
                                 ),
-                                Row(
-                                  key: const Key('filter_group_signup_status'),
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: signupStatusChips,
-                                ),
-                                Container(
-                                  key: const Key(
-                                      'event_filters_vertical_divider_2'),
-                                  width: 1,
-                                  height: 24,
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 10),
-                                  color: dividerColor,
-                                ),
+                                if (isAuthenticated) ...[
+                                  Row(
+                                    key:
+                                        const Key('filter_group_signup_status'),
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: signupStatusChips,
+                                  ),
+                                  Container(
+                                    key: const Key(
+                                        'event_filters_vertical_divider_2'),
+                                    width: 1,
+                                    height: 24,
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    color: dividerColor,
+                                  ),
+                                ],
                                 KeyedSubtree(
                                   key: const Key('filter_group_date_range'),
                                   child: dateFilterChip,

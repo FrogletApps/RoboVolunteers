@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:robovolunteers/features/auth_invites/services/auth_service.dart';
 import 'package:robovolunteers/features/auth_invites/services/otp_auth_api_client.dart';
 import 'package:robovolunteers/features/auth_invites/state/auth_provider.dart';
+import 'package:robovolunteers/features/events/services/vex_events_service.dart';
+import 'package:robovolunteers/features/events/state/events_provider.dart';
 import 'package:robovolunteers/features/settings/screens/privacy_policy_screen.dart';
 import 'package:robovolunteers/main.dart';
 
@@ -118,6 +120,11 @@ void main() {
                 httpClient: MockClient((_) async => http.Response('', 404)),
               ),
             ),
+            vexEventsServiceProvider.overrideWithValue(
+              VexEventsService(
+                client: MockClient((_) async => http.Response('{"data":[]}', 200)),
+              ),
+            ),
           ],
           child: const RoboVolunteersApp(initialRoute: '/privacy'),
         ),
@@ -151,7 +158,7 @@ void main() {
               ),
             ),
           ],
-          child: const RoboVolunteersApp(),
+          child: const RoboVolunteersApp(initialRoute: '/login'),
         ),
       );
       await tester.pumpAndSettle();

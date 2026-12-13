@@ -15,6 +15,7 @@ import 'package:robovolunteers/features/auth_invites/services/auth_service.dart'
 import 'package:robovolunteers/features/auth_invites/services/otp_auth_api_client.dart';
 import 'package:robovolunteers/features/auth_invites/state/auth_provider.dart';
 import 'package:robovolunteers/features/events/screens/events_list_screen.dart';
+import 'package:robovolunteers/features/events/screens/public_events_screen.dart';
 import 'package:robovolunteers/features/events/services/vex_events_service.dart';
 import 'package:robovolunteers/features/events/state/events_provider.dart';
 import 'package:robovolunteers/features/navigation/screens/main_navigation_screen.dart';
@@ -42,6 +43,9 @@ void main() {
 
       expect(AppRouter.parseRoute('/calendar').kind, AppRouteKind.calendar);
       expect(AppRouter.parseRoute('/Calendar/').canonicalPath, '/calendar');
+
+      expect(AppRouter.parseRoute('/login').kind, AppRouteKind.login);
+      expect(AppRouter.parseRoute('/Login/').canonicalPath, '/login');
 
       expect(AppRouter.parseRoute('/profile').kind, AppRouteKind.profile);
       expect(AppRouter.parseRoute('/PROFILE/').canonicalPath, '/profile');
@@ -125,6 +129,10 @@ void main() {
       final calendarRoutes = AppRouter.onGenerateInitialRoutes('/calendar');
       expect(calendarRoutes.length, 1);
       expect(calendarRoutes.first.settings.name, '/calendar');
+
+      final loginRoutes = AppRouter.onGenerateInitialRoutes('/login');
+      expect(loginRoutes.length, 1);
+      expect(loginRoutes.first.settings.name, '/login');
 
       final adminRoutes = AppRouter.onGenerateInitialRoutes('/admin');
       expect(adminRoutes.length, 1);
@@ -818,7 +826,7 @@ void main() {
     });
 
     testWidgets(
-        'Deep linking directly to /changelog opens ChangeLogScreen without auth gate and backs to root',
+        'Deep linking directly to /changelog opens ChangeLogScreen without auth gate and backs to public root',
         (WidgetTester tester) async {
       final reportedUrls = captureReportedBrowserLocations();
       final authBackend = InMemoryAuthBackend();
@@ -831,6 +839,13 @@ void main() {
             otpAuthApiClientProvider.overrideWithValue(
               OtpAuthApiClient(
                 httpClient: MockClient((_) async => http.Response('', 404)),
+              ),
+            ),
+            vexEventsServiceProvider.overrideWithValue(
+              VexEventsService(
+                client: MockClient(
+                  (_) async => http.Response('{"data":[]}', 200),
+                ),
               ),
             ),
           ],
@@ -849,7 +864,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(PublicEventsScreen), findsOneWidget);
+      expect(find.byKey(const Key('public_login_button')), findsOneWidget);
       expect(reportedUrls.last, equals('/'));
     });
   });

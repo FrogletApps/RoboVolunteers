@@ -14,6 +14,8 @@ final volunteerRepositoryProvider = Provider<VolunteerRepository>((ref) {
 
 final eventSignupsProvider =
     FutureProvider.family<List<EventSignupModel>, String>((ref, sku) async {
+  final user = ref.watch(currentVolunteerProvider);
+  if (user == null) return const [];
   final repo = ref.watch(volunteerRepositoryProvider);
   return repo.getSignupsForEvent(sku);
 });

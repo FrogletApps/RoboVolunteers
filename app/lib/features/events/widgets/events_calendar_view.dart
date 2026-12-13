@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/sku_utils.dart';
+import '../../auth_invites/state/auth_provider.dart';
 import '../../volunteering/models/signup_model.dart';
 import '../../volunteering/state/volunteering_provider.dart';
 import '../models/event_model.dart';
@@ -112,11 +113,13 @@ class EventsCalendarView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isAuthenticated = ref.watch(isAuthenticatedProvider);
     final visibleMonth = ref.watch(calendarVisibleMonthProvider);
     final explicitSelectedDate = ref.watch(calendarSelectedDateProvider);
     final today = normalizeCalendarDate(ref.watch(calendarClockProvider)());
-    final mySignups =
-        ref.watch(myVolunteerSignupsProvider).asData?.value ?? const [];
+    final mySignups = isAuthenticated
+        ? (ref.watch(myVolunteerSignupsProvider).asData?.value ?? const [])
+        : const <EventSignupModel>[];
 
     final mySignupBySku = <String, EventSignupModel>{
       for (final signup in mySignups)
@@ -164,6 +167,7 @@ class EventsCalendarView extends ConsumerWidget {
                       monthEventCount: monthEvents.length,
                       today: today,
                       isCompact: isCompact,
+                      isAuthenticated: isAuthenticated,
                     ),
                     if (events.isEmpty) ...[
                       const SizedBox(height: 10),
@@ -197,6 +201,7 @@ class EventsCalendarView extends ConsumerWidget {
                               today: today,
                               selectedDate: effectiveSelectedDay,
                               mySignupBySku: mySignupBySku,
+                              isAuthenticated: isAuthenticated,
                             )
                           : _buildCompactMonthGrid(
                               context,
@@ -237,6 +242,7 @@ class EventsCalendarView extends ConsumerWidget {
     required int monthEventCount,
     required DateTime today,
     required bool isCompact,
+    required bool isAuthenticated,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final displayDate = DateTime(visibleMonth.year, visibleMonth.month, 1);
@@ -351,18 +357,20 @@ class EventsCalendarView extends ConsumerWidget {
                   color: getProgramColor('VEX U'),
                   label: 'VEX U',
                 ),
-                _buildLegendIcon(
-                  context,
-                  icon: Icons.check_circle_rounded,
-                  color: AppTheme.statusConfirmed,
-                  label: 'Confirmed',
-                ),
-                _buildLegendIcon(
-                  context,
-                  icon: Icons.event_available_rounded,
-                  color: AppTheme.statusAvailable,
-                  label: 'Available',
-                ),
+                if (isAuthenticated) ...[
+                  _buildLegendIcon(
+                    context,
+                    icon: Icons.check_circle_rounded,
+                    color: AppTheme.statusConfirmed,
+                    label: 'Confirmed',
+                  ),
+                  _buildLegendIcon(
+                    context,
+                    icon: Icons.event_available_rounded,
+                    color: AppTheme.statusAvailable,
+                    label: 'Available',
+                  ),
+                ],
               ],
             ),
           ],
@@ -540,6 +548,7 @@ class EventsCalendarView extends ConsumerWidget {
     required DateTime today,
     required DateTime? selectedDate,
     required Map<String, EventSignupModel> mySignupBySku,
+    required bool isAuthenticated,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -663,9 +672,11 @@ class EventsCalendarView extends ConsumerWidget {
                                 ref: ref,
                                 segment: seg,
                                 weekIndex: weekIndex,
+                                segmentDay: weekDays[seg.startCol],
                                 signup: mySignupBySku[
                                     seg.event.sku.trim().toUpperCase()],
                                 isDark: isDark,
+                                isAuthenticated: isAuthenticated,
                               ),
                             ),
                         ],
@@ -811,8 +822,10 @@ class EventsCalendarView extends ConsumerWidget {
     required WidgetRef ref,
     required WeekEventSegment segment,
     required int weekIndex,
+    required DateTime segmentDay,
     required EventSignupModel? signup,
     required bool isDark,
+    required bool isAuthenticated,
   }) {
     final event = segment.event;
     final progColor = getProgramColor(event.program);
@@ -854,7 +867,11 @@ class EventsCalendarView extends ConsumerWidget {
         child: InkWell(
           key: Key('calendar_event_bar_${event.sku}_w$weekIndex'),
           borderRadius: borderRadius,
-          onTap: () => _openEventRoster(context, ref, event),
+          onTap: isAuthenticated
+              ? () => _openEventRoster(context, ref, event)
+              : () => ref
+                  .read(calendarSelectedDateProvider.notifier)
+                  .selectDate(segmentDay),
           child: Container(
             decoration: BoxDecoration(
               borderRadius: borderRadius,

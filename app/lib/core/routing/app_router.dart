@@ -6,6 +6,7 @@ import '../../features/auth_invites/screens/login_screen.dart';
 import '../../features/auth_invites/screens/signup_screen.dart';
 import '../../features/auth_invites/state/auth_provider.dart';
 import '../../features/events/models/event_model.dart';
+import '../../features/events/screens/public_events_screen.dart';
 import '../../features/events/state/events_provider.dart';
 import '../../features/navigation/screens/main_navigation_screen.dart';
 import '../../features/settings/screens/changelog_screen.dart';
@@ -17,6 +18,7 @@ import '../utils/invite_link_utils.dart';
 abstract final class AppRoutes {
   static const String home = '/';
   static const String calendar = '/calendar';
+  static const String login = '/login';
   static const String profile = '/profile';
   static const String admin = '/admin';
   static const String settings = '/settings';
@@ -37,6 +39,7 @@ abstract final class AppRoutes {
 enum AppRouteKind {
   home,
   calendar,
+  login,
   eventRoster,
   profile,
   admin,
@@ -97,6 +100,12 @@ abstract final class AppRouter {
         return ParsedAppRoute(
           kind: AppRouteKind.calendar,
           canonicalPath: AppRoutes.calendar,
+          inviteCode: inviteCode,
+        );
+      case 'login':
+        return ParsedAppRoute(
+          kind: AppRouteKind.login,
+          canonicalPath: AppRoutes.login,
           inviteCode: inviteCode,
         );
       case 'profile':
@@ -168,6 +177,8 @@ abstract final class AppRouter {
           initialTab: AppNavTab.events,
           initialEventsViewMode: EventsViewMode.calendar,
         );
+      case AppRouteKind.login:
+        return const MainNavigationScreen(initialTab: AppNavTab.events);
       case AppRouteKind.profile:
         return const MainNavigationScreen(initialTab: AppNavTab.profile);
       case AppRouteKind.admin:
@@ -200,8 +211,20 @@ abstract final class AppRouter {
     if (!firebaseReady) {
       return const FirebaseSetupRequiredScreen();
     }
+    if (parsed.kind == AppRouteKind.login) {
+      return LoginRouteGate(initialInviteCode: parsed.inviteCode);
+    }
+    Widget? publicChild;
+    if (parsed.kind == AppRouteKind.home) {
+      publicChild = const PublicEventsScreen();
+    } else if (parsed.kind == AppRouteKind.calendar) {
+      publicChild = const PublicEventsScreen(
+        initialEventsViewMode: EventsViewMode.calendar,
+      );
+    }
     return AuthGate(
       initialInviteCode: parsed.inviteCode,
+      publicChild: publicChild,
       child: _buildAuthenticatedScreen(parsed, event: event),
     );
   }
@@ -334,19 +357,25 @@ abstract final class AppRouter {
 }
 
 /// Guards any routed screen behind the reactive authentication & onboarding state.
+/// When [publicChild] is provided and no invite code is active, unauthenticated
+/// visitors see [publicChild] instead of being blocked behind [LoginScreen].
 class AuthGate extends ConsumerWidget {
   final Widget child;
+  final Widget? publicChild;
   final String? initialInviteCode;
 
   const AuthGate({
     super.key,
     required this.child,
+    this.publicChild,
     this.initialInviteCode,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gate = ref.watch(authControllerProvider);
+    final effectiveInviteCode =
+        initialInviteCode ?? ref.watch(pendingInviteCodeProvider);
 
     switch (gate.status) {
       case AuthGateStatus.loading:
@@ -356,7 +385,11 @@ class AuthGate extends ConsumerWidget {
           ),
         );
       case AuthGateStatus.unauthenticated:
-        return LoginScreen(initialInviteCode: initialInviteCode);
+        if (publicChild != null &&
+            (effectiveInviteCode == null || effectiveInviteCode.isEmpty)) {
+          return publicChild!;
+        }
+        return LoginScreen(initialInviteCode: effectiveInviteCode);
       case AuthGateStatus.needsOnboarding:
         return SignupScreen(
           verifiedEmail: gate.session?.email ?? '',
@@ -364,6 +397,79 @@ class AuthGate extends ConsumerWidget {
         );
       case AuthGateStatus.authenticated:
         return child;
+    }
+  }
+}
+
+/// Dedicated `/login` route gate that shows [LoginScreen] while unauthenticated,
+/// transitions to [SignupScreen] when onboarding is required, and returns cleanly
+/// to the authenticated Events shell once signed in.
+class LoginRouteGate extends ConsumerStatefulWidget {
+  final String? initialInviteCode;
+
+  const LoginRouteGate({
+    super.key,
+    this.initialInviteCode,
+  });
+
+  @override
+  ConsumerState<LoginRouteGate> createState() => _LoginRouteGateState();
+}
+
+class _LoginRouteGateState extends ConsumerState<LoginRouteGate> {
+  bool _handledAuthenticatedRedirect = false;
+
+  void _handleAuthenticated() {
+    if (_handledAuthenticatedRedirect) return;
+    _handledAuthenticatedRedirect = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      final mode = ref.read(eventsViewModeProvider);
+      final targetPath = mode == EventsViewMode.calendar
+          ? AppRoutes.calendar
+          : AppRoutes.home;
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+      AppRouter.updateBrowserUrl(targetPath);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gate = ref.watch(authControllerProvider);
+    final effectiveInviteCode =
+        widget.initialInviteCode ?? ref.watch(pendingInviteCodeProvider);
+
+    switch (gate.status) {
+      case AuthGateStatus.loading:
+        return const Scaffold(
+          body: Center(
+            child: CircularProgressIndicator(),
+          ),
+        );
+      case AuthGateStatus.unauthenticated:
+        _handledAuthenticatedRedirect = false;
+        return LoginScreen(initialInviteCode: effectiveInviteCode);
+      case AuthGateStatus.needsOnboarding:
+        _handledAuthenticatedRedirect = false;
+        return SignupScreen(
+          verifiedEmail: gate.session?.email ?? '',
+          initialName: gate.session?.displayName,
+        );
+      case AuthGateStatus.authenticated:
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) {
+          _handleAuthenticated();
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        _handleAuthenticated();
+        return const MainNavigationScreen(initialTab: AppNavTab.events);
     }
   }
 }

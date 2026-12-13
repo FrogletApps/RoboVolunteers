@@ -258,6 +258,12 @@ final currentVolunteerProvider = Provider<VolunteerModel?>((ref) {
   return gate.volunteer;
 });
 
+/// Whether a verified volunteer has completed onboarding and is signed in.
+final isAuthenticatedProvider = Provider<bool>((ref) {
+  final gate = ref.watch(authControllerProvider);
+  return gate.status == AuthGateStatus.authenticated && gate.volunteer != null;
+});
+
 /// Whether the currently authenticated user has administrator privileges.
 final isAdminProvider = Provider<bool>((ref) {
   final gate = ref.watch(authControllerProvider);

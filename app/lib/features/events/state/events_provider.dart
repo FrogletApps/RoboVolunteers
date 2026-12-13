@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/event_model.dart';
 import '../services/vex_events_service.dart';
 import '../utils/calendar_utils.dart';
+import '../../auth_invites/state/auth_provider.dart';
 import '../../volunteering/state/volunteering_provider.dart';
 
 enum EventsViewMode {
@@ -237,8 +238,10 @@ void clearAllEventFilters(WidgetRef ref) {
 
 final ukEventsListProvider = FutureProvider<List<EventModel>>((ref) async {
   final service = ref.watch(vexEventsServiceProvider);
+  final isAuthenticated = ref.watch(isAuthenticatedProvider);
   final selectedProgram = ref.watch(selectedProgramFilterProvider);
-  final selectedSignupFilter = ref.watch(selectedSignupFilterProvider);
+  final selectedSignupFilter =
+      isAuthenticated ? ref.watch(selectedSignupFilterProvider) : null;
   final query = ref.watch(eventSearchQueryProvider);
   final dateFilter = ref.watch(eventDateFilterProvider);
   final cleanQuery = query.isEmpty ? null : query;

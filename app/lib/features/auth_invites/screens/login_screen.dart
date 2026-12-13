@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/invite_link_utils.dart';
+import '../../events/state/events_provider.dart';
 import '../services/otp_auth_api_client.dart';
 import '../state/auth_provider.dart';
 
@@ -241,6 +242,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  void _browseEvents(BuildContext context) {
+    ref.read(pendingInviteCodeProvider.notifier).clear();
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      final mode = ref.read(eventsViewModeProvider);
+      AppRouter.updateBrowserUrl(
+        mode == EventsViewMode.calendar ? AppRoutes.calendar : AppRoutes.home,
+      );
+      return;
+    }
+    AppRouter.pushReplacement(context, AppRoutes.home);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -313,14 +328,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Center(
-                    child: TextButton.icon(
-                      key: const Key('login_privacy_policy_button'),
-                      onPressed: () =>
-                          AppRouter.push(context, AppRoutes.privacy),
-                      icon: const Icon(Icons.shield_outlined, size: 16),
-                      label: const Text('Privacy Policy'),
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        key: const Key('login_browse_events_button'),
+                        onPressed: _anyBusy
+                            ? null
+                            : () => _browseEvents(context),
+                        icon: const Icon(Icons.event_outlined, size: 16),
+                        label: const Text('Browse Events'),
+                      ),
+                      TextButton.icon(
+                        key: const Key('login_privacy_policy_button'),
+                        onPressed: () =>
+                            AppRouter.push(context, AppRoutes.privacy),
+                        icon: const Icon(Icons.shield_outlined, size: 16),
+                        label: const Text('Privacy Policy'),
+                      ),
+                    ],
                   ),
                 ],
               ),

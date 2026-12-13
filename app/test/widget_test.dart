@@ -110,7 +110,7 @@ void main() {
           ),
           signupStoreProvider.overrideWithValue(InMemorySignupStore()),
         ],
-        child: const RoboVolunteersApp(),
+        child: const RoboVolunteersApp(initialRoute: '/login'),
       ),
     );
 
@@ -125,6 +125,7 @@ void main() {
     expect(find.byKey(const Key('google_signin_button')), findsOneWidget);
     expect(find.byKey(const Key('login_email_input')), findsOneWidget);
     expect(find.byKey(const Key('request_otp_button')), findsOneWidget);
+    expect(find.byKey(const Key('login_browse_events_button')), findsOneWidget);
 
     // Ensure legacy password field and demo quick-fill chips are completely removed
     expect(find.byKey(const Key('login_password_input')), findsNothing);
@@ -175,7 +176,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Returning volunteer requests 6-digit OTP
+    // 1. Tap Sign In from the non-logged-in view, then request 6-digit OTP
+    expect(find.byKey(const Key('public_login_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('public_login_button')));
+    await tester.pumpAndSettle();
+
     await tester.enterText(
       find.byKey(const Key('login_email_input')),
       'alex.turner@example.org',
@@ -230,7 +235,10 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Log Out'));
     await tester.pumpAndSettle();
 
-    // Returned to LoginScreen
+    // Returned to non-logged-in public view with Sign In button
+    expect(find.byKey(const Key('public_login_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('public_login_button')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('auth_mode_selector')), findsOneWidget);
 
     // 3. New volunteer switches to "New Volunteer", enters Invite Code + Email + OTP
@@ -317,6 +325,10 @@ void main() {
         child: const RoboVolunteersApp(),
       ),
     );
+    await tester.pumpAndSettle();
+
+    // Open LoginScreen from the non-logged-in view
+    await tester.tap(find.byKey(const Key('public_login_button')));
     await tester.pumpAndSettle();
 
     // Tapping Continue with Google on Sign In tab without an invite redirects to New Volunteer tab
