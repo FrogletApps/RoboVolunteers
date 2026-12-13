@@ -1,5 +1,10 @@
 # Change Log
 
+## 2026.12.13+66
+
+- **Backend changes**: Updated how the application is deployed
+- **Update Dependencies**
+
 ## 2026.12.6+60
 
 - **Events Date Filter**: Added a date range picker to the Events list (defaulting to today onward with no end date) so volunteers can hide past tournaments by default or browse older events and custom date ranges.
