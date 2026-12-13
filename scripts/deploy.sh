@@ -93,9 +93,9 @@ if [ "$DEPLOY_WORKER" = true ]; then
   echo -e "\n>>> Deploying Auth OTP Worker [$ENV_NAME] to Cloudflare..."
   cd "$WORKER_DIR"
   worker_args=("deploy")
-  if [ "$ENV_NAME" = "test" ]; then worker_args+=("--env" "test"); fi
+  if [ "$ENV_NAME" = "test" ]; then worker_args+=("--mode" "test"); fi
   if [ "$DRY_RUN" = true ]; then worker_args+=("--dry-run"); fi
-  npx wrangler "${worker_args[@]}"
+  npx cf "${worker_args[@]}"
 fi
 
 # Step 2: Flutter Web build
@@ -109,10 +109,10 @@ fi
 # Step 3: Cloudflare deploy
 echo -e "\n>>> Step 3/4: Deploying Web Assets [$ENV_NAME] to Cloudflare..."
 cd "$ROOT_DIR"
-deploy_args=("deploy" "--config" "wrangler.jsonc")
-if [ "$ENV_NAME" = "test" ]; then deploy_args+=("--env" "test"); fi
+deploy_args=("deploy")
+if [ "$ENV_NAME" = "test" ]; then deploy_args+=("--mode" "test"); fi
 if [ "$DRY_RUN" = true ]; then deploy_args+=("--dry-run"); fi
-npx wrangler "${deploy_args[@]}"
+npx cf "${deploy_args[@]}"
 
 # Step 4: Firestore deploy (enabled by default; pass --skip-firestore to skip)
 if [ "$DEPLOY_FIRESTORE" = true ]; then

@@ -2,10 +2,11 @@
   "name": "robovolunteers",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "RoboVolunteers - VEX Robotics volunteer management and event coordination",
   "scripts": {
-    "dev": "wrangler dev --config wrangler.jsonc",
-    "dev:test": "wrangler dev --config wrangler.jsonc --env test",
+    "dev": "cf dev",
+    "dev:test": "cf dev --mode test",
     "dev:worker": "npm --prefix workers/auth-otp run dev",
     "dev:worker:test": "npm --prefix workers/auth-otp run dev:test",
     "build": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1 web",
@@ -30,6 +31,7 @@
     "typecheck": "npm --prefix workers/auth-otp run typecheck"
   },
   "devDependencies": {
+    "cf": "^1.1.0",
     "wrangler": "^4.171.0"
   },
   "allowScripts": {

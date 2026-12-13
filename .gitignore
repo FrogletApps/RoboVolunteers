@@ -1,4 +1,5 @@
-# Cloudflare Wrangler & local secrets
+# Cloudflare CLI (cf / Wrangler) & local secrets
+.cloudflare/
 .wrangler/
 .dev.vars
 firebase.env.json

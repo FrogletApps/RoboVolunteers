@@ -1,4 +1,5 @@
 node_modules/
+.cloudflare/
 .wrangler/
 .dev.vars
 dist/

@@ -75,9 +75,9 @@ if ($DeployWorker) {
     Push-Location $workerDir
     try {
         $workerDeployArgs = @("deploy")
-        if ($Env -eq "test") { $workerDeployArgs += @("--env", "test") }
+        if ($Env -eq "test") { $workerDeployArgs += @("--mode", "test") }
         if ($DryRun) { $workerDeployArgs += "--dry-run" }
-        npx wrangler @workerDeployArgs
+        npx cf @workerDeployArgs
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Auth OTP Worker deployment failed with exit code $LASTEXITCODE"
             exit $LASTEXITCODE
@@ -103,10 +103,10 @@ if (-not $SkipBuild -and -not $SkipWebBuild) {
 Write-Host "`n>>> Step 3/4: Deploying Web Assets [$Env] to Cloudflare..." -ForegroundColor Cyan
 Push-Location $rootDir
 try {
-    $deployArgs = @("deploy", "--config", "wrangler.jsonc")
-    if ($Env -eq "test") { $deployArgs += @("--env", "test") }
+    $deployArgs = @("deploy")
+    if ($Env -eq "test") { $deployArgs += @("--mode", "test") }
     if ($DryRun) { $deployArgs += "--dry-run" }
-    npx wrangler @deployArgs
+    npx cf @deployArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Cloudflare web deployment failed with exit code $LASTEXITCODE"
         exit $LASTEXITCODE

@@ -46,14 +46,14 @@ export interface Env {
   EMAIL: SendEmailBinding;
   AUTH_OTP_KV: KvStore;
 
-  // Encrypted Secrets (configured via `wrangler secret put ...`)
+  // Encrypted Secrets (configured via `cf workers secrets update ...`)
   INVITE_CODES?: string;
   ADMIN_EMAILS?: string;
   OTP_HMAC_SECRET: string;
   FIREBASE_SERVICE_ACCOUNT_JSON: string;
   TURNSTILE_SECRET_KEY?: string;
 
-  // Plaintext Environment Variables (`wrangler.jsonc` vars)
+  // Plaintext Environment Variables (`cloudflare.config.ts` bindings.text)
   PUBLIC_APP_URL?: string;
   SENDER_EMAIL?: string;
   SENDER_NAME?: string;

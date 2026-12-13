@@ -25,28 +25,28 @@ Standalone Cloudflare Worker (`workers/auth-otp/`) providing:
 2. **Create Cloudflare KV Namespace**:
    ```bash
    cd workers/auth-otp
-   npx wrangler kv namespace create AUTH_OTP_KV
+   npx cf kv namespaces create --title AUTH_OTP_KV
    ```
-   Paste the returned namespace `id` into `wrangler.jsonc`.
+   Paste the returned namespace `id` into the default `AUTH_OTP_KV` binding in `cloudflare.config.ts`.
 
 3. **Configure Worker Secrets & Admin Emails**:
    ```bash
-   npx wrangler secret put INVITE_CODES                 # Optional static/bootstrap codes (can be left empty once using one-time codes)
-   npx wrangler secret put OTP_HMAC_SECRET
-   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
-   npx wrangler secret put TURNSTILE_SECRET_KEY
+   npx cf workers secrets update INVITE_CODES --worker roboref-volunteer-auth-otp                 # Optional static/bootstrap codes (can be left empty once using one-time codes)
+   npx cf workers secrets update OTP_HMAC_SECRET --worker roboref-volunteer-auth-otp
+   npx cf workers secrets update FIREBASE_SERVICE_ACCOUNT_JSON --worker roboref-volunteer-auth-otp
+   npx cf workers secrets update TURNSTILE_SECRET_KEY --worker roboref-volunteer-auth-otp
    ```
 
    **Setting up Admins Manually (`ADMIN_EMAILS`)**:
-   - In the Cloudflare Dashboard → **Workers & Pages** → `roboref-volunteer-auth-otp` → **Settings** → **Variables and Secrets**, add a **Text** variable named `ADMIN_EMAILS` with a comma-separated list of verified admin email addresses (e.g. `admin1@example.com,admin2@example.com`).
-   - `wrangler.jsonc` has `"keep_vars": true`, so dashboard-managed plaintext variables like `ADMIN_EMAILS` are **not** overwritten or deleted on `wrangler deploy` and stay private to your Cloudflare account (never committed to Git).
-   - You can also set `ADMIN_EMAILS` via `npx wrangler secret put ADMIN_EMAILS` if you prefer it masked, or set Firebase Auth custom claim `{"admin": true}` via the Firebase Admin SDK. Adding or removing an email from `ADMIN_EMAILS` takes effect immediately.
+   - Store `ADMIN_EMAILS` as a **Worker Secret** (comma-separated list of verified admin email addresses, e.g. `admin1@example.com,admin2@example.com`) via `npx cf workers secrets update ADMIN_EMAILS --worker roboref-volunteer-auth-otp` or in the Cloudflare Dashboard → **Workers & Pages** → `roboref-volunteer-auth-otp` → **Settings** → **Variables and Secrets** (Type: **Secret**).
+   - Because `cf` does not support Wrangler's `keep_vars`, storing `ADMIN_EMAILS` as a **Secret** (rather than an unmanaged plaintext variable) ensures it is preserved across `cf deploy` and stays private to your Cloudflare account (never committed to Git).
+   - You can also set Firebase Auth custom claim `{"admin": true}` via the Firebase Admin SDK. Adding or removing an email from `ADMIN_EMAILS` takes effect immediately.
 
 4. **Deploy**:
    ```bash
    npm install
    npm test
-   npx wrangler deploy
+   npx cf deploy
    ```
 
 ## Test Environment Deployment (`robovolunteers-auth-otp-test`)
@@ -54,17 +54,17 @@ Standalone Cloudflare Worker (`workers/auth-otp/`) providing:
 1. **Create a separate Test KV Namespace**:
    ```bash
    cd workers/auth-otp
-   npx wrangler kv namespace create AUTH_OTP_KV --env test
+   npx cf kv namespaces create --title AUTH_OTP_KV_TEST
    ```
-   Paste the returned namespace `id` into `env.test.kv_namespaces[0].id` in `wrangler.jsonc`.
+   Paste the returned namespace `id` into the `case "test"` `AUTH_OTP_KV` binding in `cloudflare.config.ts`.
 
 2. **Configure Test Worker Secrets & Admin Emails** (using the `RoboVolunteers-Test` Firebase service account):
    ```bash
-   npx wrangler secret put INVITE_CODES --env test
-   npx wrangler secret put OTP_HMAC_SECRET --env test
-   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON --env test
-   npx wrangler secret put TURNSTILE_SECRET_KEY --env test
-   npx wrangler secret put ADMIN_EMAILS --env test   # Or set as a plaintext var in the Cloudflare Dashboard
+   npx cf workers secrets update INVITE_CODES --worker robovolunteers-auth-otp-test
+   npx cf workers secrets update OTP_HMAC_SECRET --worker robovolunteers-auth-otp-test
+   npx cf workers secrets update FIREBASE_SERVICE_ACCOUNT_JSON --worker robovolunteers-auth-otp-test
+   npx cf workers secrets update TURNSTILE_SECRET_KEY --worker robovolunteers-auth-otp-test
+   npx cf workers secrets update ADMIN_EMAILS --worker robovolunteers-auth-otp-test
    ```
 
 3. **Deploy Test Worker**:

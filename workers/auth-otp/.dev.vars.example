@@ -1,4 +1,4 @@
-# Copy to `.dev.vars` for local `wrangler dev` testing (NEVER commit `.dev.vars`!)
+# Copy to `.dev.vars` for local `cf dev` testing (NEVER commit `.dev.vars`!)
 # Optional static/bootstrap invite codes (admin-generated one-time codes are stored in KV):
 INVITE_CODES="UKVEX-2026,VEX-REF-UK"
 # Comma-separated list of admin email addresses allowed to access the Admin Portal:
