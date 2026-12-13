@@ -1,7 +1,8 @@
 # Change Log
 
-## 2026.12.13+66
+## 2026.12.13+75
 
+- **Viewing without sign in**: Added the ability to browse events (without any additional information) without having to sign in.
 - **Backend changes**: Updated how the application is deployed
 - **Update Dependencies**
 
