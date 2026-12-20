@@ -31,11 +31,12 @@
     "typecheck": "npm --prefix workers/auth-otp run typecheck"
   },
   "devDependencies": {
-    "cf": "^1.1.0",
-    "wrangler": "^4.171.0"
+    "cf": "^1.2.0",
+    "wrangler": "^4.176.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "workerd@1.20261119.1": true
+    "workerd@1.20261208.1": true,
+    "workerd@1.20261216.1": true
   }
 }
